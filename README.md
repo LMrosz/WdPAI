@@ -56,7 +56,21 @@ docker compose up --build -d
 | Mailpit | http://localhost:8025 |
 | pgAdmin | http://localhost:5050 |
 
-Aplikacja działa przez HTTPS z certyfikatem samopodpisanym, który powstaje przy budowie obrazu nginx (tylko do pracy lokalnej), więc przeglądarka pokaże ostrzeżenie: wybierz „Zaawansowane”, a potem „Przejdź do localhost”. Jeśli wolisz zwykłe HTTP, ustaw w `.env` `FORCE_HTTPS=0` i uruchom `docker compose up -d`; wtedy aplikacja działa pod `http://localhost:8080` (szczegóły w „Bezpieczeństwo (Lab 12)”).
+Aplikacja działa przez HTTPS z certyfikatem samopodpisanym, który powstaje przy budowie obrazu nginx (tylko do pracy lokalnej), więc przeglądarka pokaże ostrzeżenie: wybierz „Zaawansowane”, a potem „Przejdź do localhost”. Ostrzeżenie znika, gdy zaufasz certyfikatowi lokalnemu z `mkcert` (opcjonalnie, patrz „Zaufany certyfikat lokalny” niżej). Jeśli wolisz zwykłe HTTP, ustaw w `.env` `FORCE_HTTPS=0` i uruchom `docker compose up -d`; wtedy aplikacja działa pod `http://localhost:8080` (szczegóły w „Bezpieczeństwo (Lab 12)”).
+
+### Zaufany certyfikat lokalny (opcjonalnie)
+
+Bez tego kroku aplikacja działa z certyfikatem samopodpisanym z obrazu nginx. Żeby przeglądarka nie pokazywała ostrzeżenia, wystaw certyfikat narzędziem [mkcert](https://github.com/FiloSottile/mkcert). Jego własny urząd certyfikacji trafia do magazynu zaufanych certyfikatów na Twoim komputerze (system poprosi o potwierdzenie).
+
+```powershell
+winget install FiloSottile.mkcert
+mkcert -install
+mkdir docker\nginx\local-certs
+mkcert -cert-file docker/nginx/local-certs/dev.crt -key-file docker/nginx/local-certs/dev.key localhost 127.0.0.1 ::1
+docker compose up --build -d server
+```
+
+Przy starcie kontener `server` kopiuje te pliki zamiast certyfikatu samopodpisanego (w logu: `local-cert: używam certyfikatu z docker/nginx/local-certs`). Katalog `docker/nginx/local-certs/` jest w `.gitignore`, bo zawiera klucz prywatny. Po odnowieniu certyfikatu wystarczy `docker compose restart server`. Firefox ma własny magazyn zaufanych certyfikatów; `mkcert -install` obsługuje go, jeśli jest zainstalowany w momencie instalacji.
 
 Porty i dane dostępowe są w pliku `.env`, który powstaje z wzoru `.env.example` (sam `.env` jest w `.gitignore`): `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MAILPIT_PORT`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM`, `MAIL_FROM_NAME`, `APP_URL`, `FORCE_HTTPS`, `HTTPS_PORT`, `PGADMIN_PORT`, `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD`. Bez pliku `.env` compose używa tych samych wartości domyślnych. Zatrzymanie: `docker compose down`.
 
@@ -573,7 +587,7 @@ Lab 12 to „Security Bingo”: 25 punktów (A1–E5), a przy każdym ma być do
 
 ### Ograniczenia
 
-- Certyfikat jest samopodpisany, więc przeglądarka pokazuje ostrzeżenie; na produkcji trzeba podmienić go na prawdziwy (np. Let's Encrypt) i odkomentować HSTS.
+- Domyślnie certyfikat jest samopodpisany, więc przeglądarka pokazuje ostrzeżenie (znika po kroku „Zaufany certyfikat lokalny”); na produkcji trzeba podmienić go na prawdziwy (np. Let's Encrypt) i odkomentować HSTS.
 - Limit prób opiera się na adresie IP z połączenia. Za load balancerem wszystkie żądania mogą mieć jego adres, więc trzeba wtedy zaufać jego nagłówkowi (np. `X-Forwarded-For`) i skonfigurować to osobno.
 - Dziennik `failed_logins` rośnie bez końca; porządkowanie starych wpisów (np. po 90 dniach) to możliwe usprawnienie.
 - Logowanie nie ma jeszcze wygasania sesji po bezczynności ani uwierzytelniania dwuskładnikowego.
