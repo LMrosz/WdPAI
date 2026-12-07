@@ -13,4 +13,8 @@ ENV HTTPS_PORT=8443 FORCE_HTTPS=1
 # obraz nginx zamienia pliki z /etc/nginx/templates/*.template na konfigurację w conf.d (podstawia zmienne środowiskowe)
 COPY docker/nginx/nginx.conf /etc/nginx/templates/default.conf.template
 COPY docker/nginx/app-common.conf /etc/nginx/app-common.conf
+# skrypt uruchamiany przez obraz nginx przed startem serwera; usuwamy znaki CR, gdyby plik miał końcówki linii z Windows
+COPY docker/nginx/local-cert.sh /docker-entrypoint.d/10-local-cert.sh
+RUN sed -i 's/\r$//' /docker-entrypoint.d/10-local-cert.sh && chmod +x /docker-entrypoint.d/10-local-cert.sh
+
 WORKDIR /app
