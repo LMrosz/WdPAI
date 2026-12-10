@@ -25,7 +25,7 @@ final class AuthService
     }
 
     /**
-     * Zakłada konto gościa. Rola nie pochodzi z formularza: każdy nowy użytkownik jest GUEST,
+     * Zakłada konto gościa (w języku, w którym jest teraz interfejs: w nim będą przypomnienia). Rola nie pochodzi z formularza: każdy nowy użytkownik jest GUEST,
      * a wyższe role nadaje się ręcznie w bazie.
      *
      * @throws \InvalidArgumentException gdy adres e-mail jest niepoprawny
@@ -37,6 +37,7 @@ final class AuthService
             new Email($email),
             password_hash($password, PASSWORD_DEFAULT),
             Role::Guest,
+            locale: Locale::current(),
         );
     }
 

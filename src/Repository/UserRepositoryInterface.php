@@ -23,7 +23,10 @@ interface UserRepositoryInterface
      *
      * @throws EmailAlreadyUsedException gdy adres jest już zajęty
      */
-    public function create(Email $email, string $passwordHash, Role $role, ?string $displayName = null): User;
+    public function create(Email $email, string $passwordHash, Role $role, ?string $displayName = null, string $locale = 'pl'): User;
+
+    /** Zapamiętuje język konta (np. do przypomnień wysyłanych bez żądania); false, gdy konta nie ma. */
+    public function changeLocale(int $id, string $locale): bool;
 
     /**
      * Wszystkie konta od najstarszego; jedno zapytanie z JOIN-em roli (bez N+1).

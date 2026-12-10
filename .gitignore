@@ -13,3 +13,6 @@ docker/data/
 
 # lokalny certyfikat zaufany (mkcert), w tym klucz prywatny; tworzy się go komendą z README
 /docker/nginx/local-certs/
+
+# cache PHPUnit (Lab 14)
+/.phpunit.cache/

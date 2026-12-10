@@ -15,7 +15,7 @@ Role użytkowników (enum `App\Model\Role`, uprawnienia w `Role::permissions()`)
 
 Aktualnie aplikacja obsługuje:
 
-- katalog win pod `/wines` z filtrem `?type=` oraz rozbudowaną stronę wina pod `/wines/{id}` (opis, notatki degustacyjne, potrawy, sekcja „Zobacz także”; `WineController`, model `App\Model\Wine`, repozytorium `App\Repository\PostgresWineRepository` czytające tabele `wines` i `wine_pairings` z PostgreSQL; `ContentWineRepository` z `config/content.php` to druga implementacja tego samego interfejsu); zły format `id` lub `type` daje 400, brak wina 404,
+- katalog win pod `/wines` z filtrem `?type=` oraz rozbudowaną stronę wina pod `/wines/{id}` (opis, notatki degustacyjne, potrawy, sekcja „Zobacz także”; `WineController`, model `App\Model\Wine`, repozytorium `App\Repository\PostgresWineRepository` czytające tabele `wines` i `wine_pairings` z PostgreSQL); zły format `id` lub `type` daje 400, brak wina 404,
 - stronę główną pod `/` (`DefaultController::index`) — hero z opisem posiadłości i kartami statystyk, dane na razie zapisane na sztywno w kontrolerze,
 - rejestrację (`/register`), logowanie (`/login`) i wylogowanie (`POST /logout`) w `SecurityController` oraz konto (`/account`) w `AccountController`: walidacja przez `Validator`, hasła jako `password_hash`, sesja uruchamiana raz w `public/index.php` przez `App\Service\Session`, token CSRF w każdym formularzu POST, nowe id sesji po zalogowaniu; logika rejestracji i weryfikacji hasła jest w `App\Service\AuthService`,
 - dodawanie, edycję i usuwanie win (`WineManagementController`, trasy `/wines/new`, `/wines/{id}/edit`, `POST /wines`, `POST /wines/{id}/edit`, `POST /wines/{id}/delete`) z walidacją, uprawnieniami ról i komunikatami po przekierowaniu (`flash()`),
@@ -43,7 +43,7 @@ Baza PostgreSQL jest podłączona dla win (`wines`, `wine_pairings`), degustacji
 ```text
 .
 ├── bin/                       # skrypty CLI: demo-wines-crud.php, demo-repositories.php, demo-auth.php, demo-security.php (uruchamiane w kontenerze php) oraz send-tasting-reminders.php (zadanie CRON z Lab 13)
-├── config/                    # content.php (teksty i dane marki), database.php (połączenie z bazą ze zmiennych środowiskowych), mail.php (SMTP i nadawca ze zmiennych MAIL_*)
+├── config/                    # content.php i content.en.php (teksty i dane marki po polsku i angielsku), database.php (połączenie z bazą ze zmiennych środowiskowych), mail.php (SMTP i nadawca ze zmiennych MAIL_*)
 ├── database/                  # skrypty SQL: 01-schema, 02-indexes, 03-seed, 04-user-administration, 05-tasting-availability, 06-login-security, 07-wine-photos, 08-reservation-reminders (wykonywane raz przy pierwszym starcie bazy; 04–08 można też uruchomić na istniejącej bazie)
 ├── docker/
 │   ├── db/                    # obraz PostgreSQL
@@ -69,8 +69,8 @@ Baza PostgreSQL jest podłączona dla win (`wines`, `wine_pairings`), degustacji
 │   ├── Dto/                   # App\Dto\* — WineData (DTO do zapisu)
 │   ├── Model/                 # App\Model\* — Wine, User, Tasting, TastingSession, TastedWine, Email (Value Object), Role i Permission (enumy)
 │   ├── Database.php           # App\Database — jedyne miejsce tworzące połączenie PDO
-│   ├── Repository/            # App\Repository\* — interfejsy i implementacje PostgreSQL: Wine, User, Tasting, Reservation (+ ContentWineRepository)
-│   ├── Service/               # App\Service\* — SiteContent, Validator, PriceFormatter, Session, AuthService
+│   ├── Repository/            # App\Repository\* — interfejsy i implementacje PostgreSQL: Wine, User, Tasting, Reservation
+│   ├── Service/               # App\Service\* — SiteContent, Locale, Formatter, Validator, Session, AuthService
 │   └── Routing.php            # App\Routing — rejestracja i obsługa tras
 ├── AGENTS.MD                  # ten plik
 ├── README.md                  # opis projektu dla ludzi

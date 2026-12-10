@@ -23,6 +23,17 @@
                 <?php endif; ?>
             </ul>
         </nav>
+        <ul class="lang-switch" aria-label="<?= $t('lang.label') ?>">
+            <?php foreach (['pl', 'en'] as $code): ?>
+                <li>
+                    <?php if ($code === $locale): ?>
+                        <span lang="<?= $e($code) ?>" aria-current="true"><?= $t('lang.' . $code) ?></span>
+                    <?php else: ?>
+                        <a href="/language/<?= $e($code) ?>?return=<?= $e(rawurlencode($currentPath)) ?>" lang="<?= $e($code) ?>" hreflang="<?= $e($code) ?>"><?= $t('lang.' . $code) ?></a>
+                    <?php endif; ?>
+                </li>
+            <?php endforeach; ?>
+        </ul>
         <button type="button" class="theme-toggle"
             data-toggle-label="<?= $t('theme.toggle') ?>"
             data-switch-to="<?= $t('theme.switch_to') ?>"

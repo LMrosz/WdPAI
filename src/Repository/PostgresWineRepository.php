@@ -7,13 +7,18 @@ namespace App\Repository;
 use App\Dto\WineData;
 use App\Exception\DuplicateWineException;
 use App\Model\Wine;
-use App\Service\PriceFormatter;
+use App\Service\Formatter;
+use App\Service\Locale;
 use PDO;
 use PDOException;
 
 /**
  * Wina z PostgreSQL (tabele wines i wine_pairings). Cały SQL dotyczący win jest tutaj,
  * a dane opuszczają repozytorium jako obiekty Wine.
+ *
+ * Teksty win są w wersji podstawowej (polskiej) w tabeli wines, a tłumaczenia w wine_translations.
+ * Odczyt dla widoków bierze tłumaczenie w języku bieżącego żądania pole po polu (COALESCE),
+ * więc pole bez tłumaczenia zostaje po polsku. Formularz edycji czyta i zapisuje wersję podstawową.
  *
  * Wine przechowuje ceny i moc jako gotowe napisy do wyświetlenia („165 zł”, „13,5%”),
  * więc repozytorium składa je z liczb z bazy przy odczycie. Zapis przyjmuje DTO WineData
@@ -23,8 +28,20 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
 {
     private const UNIQUE_VIOLATION = '23505';
 
+    /** Kolumny wersji podstawowej (formularz edycji). */
     private const COLUMNS = 'id, name, category, type, grape, vintage, abv, award, notes, story,
         aroma, palate, finish, serving, cellaring, price, image_path';
+
+    /** Zapytanie dla widoków: wersja podstawowa z nałożonym tłumaczeniem (parametr :locale). */
+    private const LOCALIZED_SELECT = 'SELECT w.id, COALESCE(t.name, w.name) AS name, w.category,
+        COALESCE(t.type, w.type) AS type, COALESCE(t.grape, w.grape) AS grape, w.vintage, w.abv,
+        COALESCE(t.award, w.award) AS award, COALESCE(t.notes, w.notes) AS notes,
+        COALESCE(t.story, w.story) AS story, COALESCE(t.aroma, w.aroma) AS aroma,
+        COALESCE(t.palate, w.palate) AS palate, COALESCE(t.finish, w.finish) AS finish,
+        COALESCE(t.serving, w.serving) AS serving, COALESCE(t.cellaring, w.cellaring) AS cellaring,
+        w.price, w.image_path, to_json(t.pairings) AS pairings_json
+        FROM wines w
+        LEFT JOIN wine_translations t ON t.wine_id = w.id AND t.locale = :locale';
 
     public function __construct(private readonly PDO $database)
     {
@@ -33,12 +50,13 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
     public function findAll(?string $category = null): array
     {
         if ($category === null) {
-            $statement = $this->database->query('SELECT ' . self::COLUMNS . ' FROM wines ORDER BY id');
+            $statement = $this->database->prepare(self::LOCALIZED_SELECT . ' ORDER BY w.id');
+            $statement->execute(['locale' => Locale::current()]);
         } else {
             $statement = $this->database->prepare(
-                'SELECT ' . self::COLUMNS . ' FROM wines WHERE category = :category ORDER BY id'
+                self::LOCALIZED_SELECT . ' WHERE w.category = :category ORDER BY w.id'
             );
-            $statement->execute(['category' => $category]);
+            $statement->execute(['locale' => Locale::current(), 'category' => $category]);
         }
 
         return $this->mapRows($statement->fetchAll());
@@ -46,8 +64,8 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
 
     public function findById(int $id): ?Wine
     {
-        $statement = $this->database->prepare('SELECT ' . self::COLUMNS . ' FROM wines WHERE id = :id');
-        $statement->execute(['id' => $id]);
+        $statement = $this->database->prepare(self::LOCALIZED_SELECT . ' WHERE w.id = :id');
+        $statement->execute(['locale' => Locale::current(), 'id' => $id]);
 
         $wines = $this->mapRows($statement->fetchAll());
 
@@ -58,11 +76,12 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
     {
         // najpierw wina z tej samej kategorii, potem pozostałe, w kolejności z katalogu
         $statement = $this->database->prepare(
-            'SELECT ' . self::COLUMNS . ' FROM wines
-             WHERE id <> :id
-             ORDER BY (category = :category) DESC, id
+            self::LOCALIZED_SELECT . '
+             WHERE w.id <> :id
+             ORDER BY (w.category = :category) DESC, w.id
              LIMIT :limit'
         );
+        $statement->bindValue('locale', Locale::current());
         $statement->bindValue('id', $wine->id, PDO::PARAM_INT);
         $statement->bindValue('category', $wine->category);
         $statement->bindValue('limit', $limit, PDO::PARAM_INT);
@@ -219,7 +238,7 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
                 'category' => $row['category'],
                 'type' => $row['type'],
                 'notes' => $row['notes'],
-                'price' => PriceFormatter::format((string) $row['price']),
+                'price' => Formatter::price((string) $row['price']),
                 'grape' => $row['grape'],
                 'vintage' => $row['vintage'],
                 'abv' => $row['abv'] === null ? null : $this->formatAbv((string) $row['abv']),
@@ -230,12 +249,33 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
                 'finish' => $row['finish'],
                 'serving' => $row['serving'],
                 'cellaring' => $row['cellaring'],
-                'pairings' => $pairings[$id] ?? [],
+                'pairings' => $this->translatedPairings($row['pairings_json'] ?? null) ?? $pairings[$id] ?? [],
                 'image_path' => $row['image_path'],
             ]);
         }
 
         return $wines;
+    }
+
+    /**
+     * Potrawy z tłumaczenia (kolumna JSON z to_json(pairings)); null, gdy tłumaczenia nie ma
+     * albo nie ma w nim listy potraw, wtedy obowiązują potrawy z wine_pairings.
+     *
+     * @return list<string>|null
+     */
+    private function translatedPairings(mixed $json): ?array
+    {
+        if (!is_string($json) || $json === '') {
+            return null;
+        }
+
+        $dishes = json_decode($json, true);
+
+        if (!is_array($dishes) || $dishes === []) {
+            return null;
+        }
+
+        return array_values(array_map('strval', $dishes));
     }
 
     /**
@@ -307,9 +347,9 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
         ];
     }
 
-    /** "13.5" z bazy na "13,5%". */
+    /** "13.5" z bazy na "13,5%" (PL) albo "13.5%" (EN). */
     private function formatAbv(string $value): string
     {
-        return number_format((float) $value, 1, ',', '') . '%';
+        return Formatter::number((float) $value, 1) . '%';
     }
 }

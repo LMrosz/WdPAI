@@ -23,6 +23,7 @@ $jsMessages = json_encode([
 <html lang="<?= $t('site.locale') ?>">
 <?php require __DIR__ . '/partials/head.html.php'; ?>
 <body>
+    <a class="skip-link" href="#main"><?= $t('nav.skip') ?></a>
     <?php require __DIR__ . '/partials/header.html.php'; ?>
 
     <?php if ($flash !== null): ?>

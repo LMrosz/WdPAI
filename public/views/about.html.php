@@ -1,4 +1,4 @@
-<main class="page catalog-page">
+<main id="main" tabindex="-1" class="page catalog-page">
     <header class="catalog-header">
         <p class="eyebrow"><?= $t('about.eyebrow') ?></p>
         <h1 id="about-title"><?= $t('about.title') ?></h1>

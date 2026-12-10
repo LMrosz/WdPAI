@@ -44,7 +44,7 @@ final readonly class Wine
     ) {
     }
 
-    /** @param array<string, mixed> $row jedna pozycja z listy wines.items */
+    /** @param array<string, mixed> $row jedno wino jako tablica (kolumny z bazy zmapowane na klucze, np. image_path) */
     public static function fromArray(int $id, array $row): self
     {
         return new self(

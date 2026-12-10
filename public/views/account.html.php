@@ -10,7 +10,7 @@
  * @var bool $canManageUsers
  */
 ?>
-<main class="page catalog-page">
+<main id="main" tabindex="-1" class="page catalog-page">
     <section class="account" aria-labelledby="account-title">
         <header class="catalog-header">
             <h1 id="account-title"><?= $t('account.title') ?></h1>

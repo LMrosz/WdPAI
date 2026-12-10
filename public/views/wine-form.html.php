@@ -60,7 +60,7 @@ foreach ($groups as $fields) {
     }
 }
 ?>
-<main class="page auth">
+<main id="main" tabindex="-1" class="page auth">
     <section class="auth-card auth-card-wide" aria-labelledby="wine-form-title">
         <h1 id="wine-form-title"><?= $t($editing ? 'wines.form.edit_title' : 'wines.form.create_title') ?></h1>
         <p class="auth-intro"><?= $t('wines.form.required_note') ?></p>
