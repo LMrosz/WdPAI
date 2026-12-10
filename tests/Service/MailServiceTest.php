@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Service;
 
+use App\Model\Currency;
 use App\Model\TastingReminder;
 use App\Model\TastingSession;
 use App\Service\MailConfig;
@@ -55,6 +56,8 @@ final class MailServiceTest extends TestCase
                 tastingName: $tastingName,
             ),
             locale: $locale,
+            totalAmount: '42.35',
+            currency: new Currency('EUR', '€', '0.235294'),
         );
     }
 
@@ -68,6 +71,15 @@ final class MailServiceTest extends TestCase
         $this->assertStringContainsString('Classic tasting', $mail->Subject);
         $this->assertStringContainsString('December 12, 2026, 18:00', $mail->Subject);
         $this->assertStringContainsString('lang="en"', $mail->Body);
+    }
+
+    public function testReminderShowsBookingTotalInBookedCurrencyWrittenInMailLanguage(): void
+    {
+        $this->service('pl')->sendTastingReminder($this->reminder('en', 'Classic tasting'));
+        $this->assertStringContainsString('€42.35', $this->sent[count($this->sent) - 1]->Body);
+
+        $this->service('en')->sendTastingReminder($this->reminder('pl', 'Degustacja klasyczna'));
+        $this->assertStringContainsString('42,35 €', $this->sent[count($this->sent) - 1]->Body);
     }
 
     public function testReminderForPolishAccountIsPolish(): void

@@ -80,6 +80,11 @@ final class TranslationsTest extends TestCase
         $en = $this->flatten($this->load('content.en.php'));
 
         foreach ($en as $key => $text) {
+            if (str_starts_with($key, 'format.money.')) {
+                // układ kwoty może używać {symbol} albo {code}; wspólna jest tylko liczba ({amount}), sprawdzana osobno
+                continue;
+            }
+
             $this->assertSame($this->placeholders($pl[$key] ?? ''), $this->placeholders($text), $key);
         }
     }
@@ -124,7 +129,12 @@ final class TranslationsTest extends TestCase
 
             $this->assertCount(12, $format['months'], $file);
             $this->assertNotSame('', $format['decimal_separator'], $file);
-            $this->assertStringContainsString('{amount}', $format['price'], $file);
+            $this->assertArrayHasKey('default', $format['money'], $file);
+            $this->assertArrayHasKey('PLN', $format['money'], $file);
+
+            foreach ($format['money'] as $code => $pattern) {
+                $this->assertStringContainsString('{amount}', $pattern, $file . ': ' . $code);
+            }
         }
     }
 }
