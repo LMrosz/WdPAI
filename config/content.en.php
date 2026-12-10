@@ -259,7 +259,7 @@ return [
         'reminder' => [
             'subject' => 'Reminder: {tasting}, {date}',
             'greeting' => 'Hi, {name}!',
-            'text' => 'This is a reminder about the tasting “{tasting}”, which takes place on {date}. Seats booked: {seats}.',
+            'text' => 'This is a reminder about the tasting “{tasting}”, which takes place on {date}. Seats booked: {seats}, total amount of the booking: {total}.',
             'cancel_hint' => 'If your plans have changed, cancel the booking in your account so that others can take the seats.',
             'button' => 'My bookings',
         ],
@@ -337,7 +337,7 @@ return [
         'cancel' => 'Cancel booking',
         'cancel_label' => 'Cancel the booking for {date}',
         'invalid_seats' => 'Enter a number of people from 1 to {max}.',
-        'done_booked' => 'Booking confirmed: {date}, number of people: {seats}.',
+        'done_booked' => 'Booking confirmed: {date}, number of people: {seats}, total {total}.',
         'done_cancelled' => 'The booking for {date} has been cancelled.',
         'error_load' => 'The dates could not be refreshed.',
         'error_network' => 'No connection to the server. Check your internet connection and try again.',
@@ -380,12 +380,22 @@ return [
         ],
         'decimal_separator' => '.',
         'thousands_separator' => ',',
-        'price' => 'PLN {amount}',
+        // amount layout: {amount} number, {symbol} currency sign from the database, {code} ISO code; a currency-specific pattern wins
+        'money' => [
+            'default' => '{symbol}{amount}',
+            'PLN' => 'PLN {amount}',
+        ],
         'minutes' => '{count} min',
         'hours_one' => '{count} hour',
         'hours_few' => '{count} hours',
         'hours_many' => '{count} hours',
         'hours_fraction' => '{count} hours',
+    ],
+
+    // Price currency choice (header) and a note about the conversion; the rates live in the currencies table.
+    'currency' => [
+        'label' => 'Currency',
+        'note' => 'Amounts in {code} are converted from Polish złoty at a demo rate: 1 {code} = PLN {rate}. A booking keeps the rate from the moment it is made.',
     ],
 
     'forms' => [

@@ -264,7 +264,7 @@ return [
         'reminder' => [
             'subject' => 'Przypomnienie: {tasting}, {date}',
             'greeting' => 'Cześć, {name}!',
-            'text' => 'Przypominamy o degustacji „{tasting}”, która odbędzie się {date}. Zarezerwowane miejsca: {seats}.',
+            'text' => 'Przypominamy o degustacji „{tasting}”, która odbędzie się {date}. Zarezerwowane miejsca: {seats}, łączna kwota rezerwacji: {total}.',
             'cancel_hint' => 'Jeśli plany się zmieniły, anuluj rezerwację na swoim koncie, żeby miejsce mogli zająć inni.',
             'button' => 'Moje rezerwacje',
         ],
@@ -338,11 +338,11 @@ return [
         'seats_label' => 'Liczba osób',
         'book' => 'Zarezerwuj',
         'book_label' => 'Zarezerwuj termin {date}',
-        'mine' => 'Twoja rezerwacja: {seats} os.',
+        'mine' => 'Twoja rezerwacja: {seats} os., razem {total}',
         'cancel' => 'Anuluj rezerwację',
         'cancel_label' => 'Anuluj rezerwację na {date}',
         'invalid_seats' => 'Podaj liczbę osób od 1 do {max}.',
-        'done_booked' => 'Rezerwacja potwierdzona: {date}, liczba osób: {seats}.',
+        'done_booked' => 'Rezerwacja potwierdzona: {date}, liczba osób: {seats}, razem {total}.',
         'done_cancelled' => 'Rezerwacja na {date} została anulowana.',
         'error_load' => 'Nie udało się odświeżyć terminów.',
         'error_network' => 'Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.',
@@ -389,13 +389,23 @@ return [
         ],
         'decimal_separator' => ',',
         'thousands_separator' => ' ',
-        'price' => '{amount} zł',
+        // układ kwoty: {amount} liczba, {symbol} znak waluty z bazy, {code} kod ISO; wzór dla konkretnej waluty ma pierwszeństwo
+        'money' => [
+            'default' => '{amount} {symbol}',
+            'PLN' => '{amount} {symbol}',
+        ],
         'minutes' => '{count} min',
         // liczba godzin: 1 godzina, 2–4 godziny, 5 i więcej godzin; ułamek (1,5) ma formę "godziny"
         'hours_one' => '{count} godzina',
         'hours_few' => '{count} godziny',
         'hours_many' => '{count} godzin',
         'hours_fraction' => '{count} godziny',
+    ],
+
+    // Wybór waluty cen (nagłówek) i objaśnienie przeliczenia; kursy są w tabeli currencies.
+    'currency' => [
+        'label' => 'Waluta',
+        'note' => 'Kwoty w {code} są przeliczone ze złotych po kursie demonstracyjnym: 1 {code} = {rate} zł. Rezerwacja zapisuje kurs z chwili zapisu.',
     ],
 
     'forms' => [

@@ -237,6 +237,15 @@ main:focus {
   outline: none;
 }
 
+/* Przełączniki języka i waluty oraz motywu: jedna grupa, która przy braku miejsca schodzi do drugiego rzędu w prawo */
+.header-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  margin-inline-start: auto;
+}
+
 /* Przełącznik języka: dwa linki obok siebie, aktualny język jest zaznaczony i nie jest linkiem */
 .lang-switch {
   display: flex;
@@ -277,6 +286,14 @@ main:focus {
 .lang-switch span {
   color: var(--color-primary);
   border-color: var(--color-gold);
+}
+
+/* Objaśnienie przeliczenia cen, gdy wybrana waluta nie jest złotym */
+.currency-note {
+  max-width: 60ch;
+  margin: var(--space-sm) 0 0;
+  font-size: 0.875rem;
+  color: var(--color-muted);
 }
 
 .brand a {

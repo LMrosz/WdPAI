@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Model\Currency;
+
 /**
  * Liczby, ceny, czas trwania i daty zapisane według języka interfejsu. Wzorce i nazwy miesięcy
  * pochodzą z katalogu tekstów (sekcja "format"), więc dodanie języka nie wymaga zmian w kodzie.
@@ -29,11 +31,25 @@ final class Formatter
         return rtrim(rtrim(number_format($value, 2, $separator, ''), '0'), $separator);
     }
 
-    /** Kwota z bazy (NUMERIC): "165.00" daje "165 zł" (PL) albo "PLN 165" (EN); grosze tylko, gdy są. */
-    public static function price(string $amount, ?SiteContent $content = null): string
+    /**
+     * Cena z bazy (zawsze w PLN, NUMERIC: "165.00") przeliczona na walutę bieżącego żądania albo podaną
+     * i zapisana według języka: "165 zł" (PL) / "PLN 165" (EN) dla złotego, "38,82 €" (PL) / "€38.82" (EN) dla euro.
+     */
+    public static function price(string $amountPln, ?SiteContent $content = null, ?Currency $currency = null): string
+    {
+        $currency ??= CurrencyContext::current();
+
+        return self::money($currency->fromPln($amountPln), $currency, $content);
+    }
+
+    /**
+     * Kwota, która jest już w podanej walucie (np. suma z rezerwacji): grosze tylko, gdy są, a układ
+     * symbolu i liczby pochodzi z katalogu (format.money, wzór dla waluty albo "default").
+     */
+    public static function money(string $amount, Currency $currency, ?SiteContent $content = null): string
     {
         $content ??= SiteContent::current();
-        $value = (float) $amount;
+        $value = round((float) $amount, 2);
         $decimals = floor($value) === $value ? 0 : 2;
         $thousands = $content->get('format.thousands_separator');
 
@@ -44,7 +60,15 @@ final class Formatter
             is_string($thousands) ? $thousands : ' ',
         );
 
-        return $content->text('format.price', ['amount' => $number]);
+        $patterns = $content->get('format.money');
+        $pattern = is_array($patterns) ? ($patterns[$currency->code] ?? $patterns['default'] ?? null) : null;
+        $pattern = is_string($pattern) ? $pattern : '{amount} {symbol}';
+
+        return strtr($pattern, [
+            '{amount}' => $number,
+            '{symbol}' => $currency->symbol,
+            '{code}' => $currency->code,
+        ]);
     }
 
     /** Czas trwania: "45 min", "1,5 godziny", "2 godziny", "5 godzin" (PL) albo "1.5 hours", "2 hours" (EN). */
