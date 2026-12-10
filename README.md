@@ -2,6 +2,20 @@
 
 VinoKeep to aplikacja webowa dla winnic: prezentuje ofertę (wina, degustacje, historię posiadłości) i będzie służyć do zarządzania winnicą. Projekt na kurs „Wstęp do Projektowania Aplikacji Internetowych” (WdPAI), budowany w PHP w architekturze MVC. Domyślna treść jest przygotowana dla winnicy Corvo Bianco, ale wszystkie napisy są wydzielone do konfiguracji, żeby platforma działała dla dowolnej winnicy.
 
+## Zrzuty ekranu
+
+Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); kolejne wersje językowe i motywy pokazują, że przełączniki działają.
+
+| Widok | Zrzut |
+|---|---|
+| Strona główna, polski, motyw jasny | ![Strona główna](docs/screenshots/home-pl-light.png) |
+| Katalog win, polski, motyw jasny | ![Katalog win](docs/screenshots/wines-pl-light.png) |
+| Strona wina, polski, motyw ciemny (cała strona) | ![Strona wina](docs/screenshots/wine-detail-pl-dark.png) |
+| Degustacje, angielski, motyw jasny (cała strona) | ![Degustacje po angielsku](docs/screenshots/tastings-en-light.png) |
+| Logowanie, polski | ![Logowanie](docs/screenshots/login-pl-light.png) |
+| Panel użytkowników, angielski, motyw ciemny | ![Panel użytkowników](docs/screenshots/admin-users-en-dark.png) |
+| Strona główna na telefonie (375 px) | ![Strona główna na telefonie](docs/screenshots/home-pl-mobile.png) |
+
 ## Funkcje
 
 | Obszar | Co robi | Status |
@@ -14,12 +28,16 @@ VinoKeep to aplikacja webowa dla winnic: prezentuje ofertę (wina, degustacje, h
 | Rejestracja (`/register`) | Walidacja e-maila i hasła (długość, litera, cyfra, znak specjalny, powtórzenie), zapis konta gościa ze skrótem hasła (`password_hash`), jednakowa odpowiedź dla nowego i zajętego adresu (formularz nie zdradza, kto ma konto), wiadomość powitalna e-mailem (Lab 13) | gotowe |
 | Wylogowanie (`POST /logout`) | Czyści sesję, wygasza ciasteczko i niszczy sesję; wymaga tokenu CSRF | gotowe |
 | Konto (`/account`) | Dane zalogowanego użytkownika, jego rola i uprawnienia; bez logowania 401 | gotowe |
-| Zarządzanie winami (`/wines/new`, `/wines/{id}/edit`) | Formularze dodawania i edycji z walidacją, usuwanie z potwierdzeniem; piwniczy dodaje i edytuje, administrator i właściciel dodatkowo usuwają | gotowe |
+| Zarządzanie winami (`/wines/new`, `/wines/{id}/edit`) | Formularze dodawania i edycji z walidacją, usuwanie z potwierdzeniem; piwniczy, administrator i właściciel dodają i edytują, a usuwają administrator i właściciel | gotowe |
 | Panel użytkowników (`/admin/users`) | Lista kont pobierana przez Fetch API (`GET /api/users`), blokowanie i odblokowywanie (`PATCH`), usuwanie (`DELETE`) oraz, dla właściciela, nadawanie roli administratora; stany wczytywania, pustej listy i błędów | gotowe (Lab 11) |
-| Teksty serwisu | Wszystkie napisy i nazwa marki w `config/content.php` | gotowe |
+| Teksty serwisu | Wszystkie napisy i nazwa marki w katalogach `config/content.php` (polski) i `config/content.en.php` (angielski) | gotowe |
+| Dwa języki (Lab 14) | Przełącznik PL/EN w nagłówku (`/language/{code}`), wybór zapamiętany w ciasteczku i w koncie; tłumaczone są teksty widoków, komunikaty walidacji, błędy API, e-maile (przypomnienia z CRON w języku konta), nazwy i opisy win oraz degustacji z bazy, daty, ceny i liczby; test pilnuje, żeby żaden klucz nie zniknął z angielskiego | gotowe (Lab 14) |
 | Motyw jasny/ciemny | Przełącznik w nagłówku: tryb systemowy, jasny lub ciemny, wybór zapamiętany w przeglądarce | gotowe |
-| Dostępność (WCAG) | Semantyczne znaczniki, widoczny fokus, kontrast sprawdzony w obu motywach narzędziem axe | częściowo, pełny audyt planowany w przyszłości |
-| Baza PostgreSQL | Schemat z 8 tabelami (użytkownicy, role, wina, degustacje, rezerwacje), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
+| Dostępność (WCAG) | Pełny audyt WCAG 2.2 AA (axe-core i Lighthouse, oba motywy i języki, ręczne sprawdzenie klawiatury i ekranu telefonu), raport w sekcji „Audyt WCAG (Lab 14)” | gotowe (Lab 14) |
+| Testy jednostkowe (Lab 14) | PHPUnit: walidator, adres e-mail, role i uprawnienia, limit prób logowania, formatowanie, język i spójność tłumaczeń; polecenie w sekcji „Testy jednostkowe” | gotowe (Lab 14) |
+| Eksport bazy (Lab 14) | Pełny plik `database/export/vinokeep-export.sql` (schemat i dane demonstracyjne), sprawdzony importem do pustej bazy | gotowe (Lab 14) |
+| Wdrożenie na serwer | Publiczny adres aplikacji | planowane, jeszcze niewykonane |
+| Baza PostgreSQL | Schemat z 10 tabelami (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
 | Role użytkowników | `GUEST`, `CELLAR_MASTER`, `ADMIN` (może być ich wielu) i `WINERY_OWNER` (jeden, wymuszone indeksem w bazie) z uprawnieniami sprawdzanymi po stronie serwera (401 bez logowania, 403 przy niewłaściwej roli) | gotowe |
 | Bezpieczeństwo (Lab 12) | HTTPS z przekierowaniem z HTTP, limit prób logowania (429 i `Retry-After`), dziennik nieudanych logowań bez haseł, singleton repozytorium użytkowników, błędy tylko w logu serwera; tabela dowodów dla wszystkich punktów A1–E5 w sekcji „Bezpieczeństwo (Lab 12)” | gotowe (Lab 12) |
 | Rezerwacje degustacji | Zalogowany użytkownik rezerwuje i anuluje miejsca na `/tastings` bez przeładowania strony (`POST /api/reservations`, `DELETE /api/reservations/{id}`); liczbę wolnych miejsc zwraca widok bazy, a zapis działa w transakcji z blokadą terminu, więc nie da się sprzedać więcej miejsc, niż jest | gotowe (Lab 8 i 11) |
@@ -98,6 +116,12 @@ docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoi
 
 Po pobraniu kodu z Lab 13 uruchom `docker compose up --build -d`: obraz nginx ma nowe limity wysyłania plików, kontener `php` instaluje PHPMailera poleceniem `composer install`, a nowy kontener `cron` zaczyna wykonywać harmonogram.
 
+Lab 14 dopisuje migrację `09` (tłumaczenia win i degustacji oraz kolumna `users.locale`). **Bez niej katalog win, degustacje i rejestracja nie działają**, bo zapytania czytają nowe tabele i kolumnę. Skrypt można uruchomić ponownie bez szkody:
+
+```bash
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/09-translations.sql
+```
+
 ## Baza danych (PostgreSQL)
 
 Wina są przechowywane w PostgreSQL. Połączenie PDO tworzy w jednym miejscu klasa `App\Database` (konfiguracja ze zmiennych środowiskowych w `config/database.php`), a cały SQL jest w repozytoriach z `App\Repository` (osobno wina, degustacje i użytkownicy). Dane opuszczają repozytorium jako obiekty z `App\Model`, opisane w sekcji „Warstwa danych”.
@@ -113,6 +137,8 @@ erDiagram
     tastings ||--o{ tasting_wines : "podaje"
     wines ||--o{ tasting_wines : "jest podawane"
     wines ||--o{ wine_pairings : "pasuje do potraw"
+    wines ||--o{ wine_translations : "ma tłumaczenia"
+    tastings ||--o{ tasting_translations : "ma tłumaczenia"
 
     roles {
         smallint id PK
@@ -148,6 +174,19 @@ erDiagram
         numeric price
         timestamptz created_at
         timestamptz updated_at
+    }
+    wine_translations {
+        bigint wine_id PK
+        varchar locale PK
+        varchar name
+        text notes
+        varchar_array pairings
+    }
+    tasting_translations {
+        bigint tasting_id PK
+        varchar locale PK
+        varchar name
+        text description
     }
     wine_pairings {
         bigint id PK
@@ -188,9 +227,11 @@ erDiagram
 | Tabela | Do czego służy | Najważniejsze reguły |
 |---|---|---|
 | `roles` | Role użytkowników (`GUEST`, `CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`) | unikalny `code` |
-| `users` | Konta; hasło tylko jako skrót z `password_hash()`, `is_blocked` zamyka logowanie | unikalny e-mail zapisany małymi literami, rola wymagana, tylko jedno konto z rolą `WINERY_OWNER` (częściowy indeks `users_single_owner_idx`) |
+| `users` | Konta; hasło tylko jako skrót z `password_hash()`, `is_blocked` zamyka logowanie, `locale` to język konta (Lab 14) | unikalny e-mail zapisany małymi literami, rola wymagana, tylko jedno konto z rolą `WINERY_OWNER` (częściowy indeks `users_single_owner_idx`) |
 | `wines` | Katalog win; cena to kwota w PLN, a napis „165 zł” składa aplikacja | `category` tylko `red`, `white`, `rose`, `sparkling`; cena od 0; moc alkoholu w zakresie 0–25; to samo wino i rocznik nie mogą się powtórzyć |
 | `wine_pairings` | Potrawy pasujące do wina (relacja 1:N) | kolejność w `sort_order`, usunięcie wina usuwa jego potrawy |
+| `wine_translations` | Wersje językowe nazwy, opisu, aromatu, smaku i potraw wina (Lab 14), klucz `(wine_id, locale)` | pole `NULL` oznacza „użyj wersji podstawowej (polskiej)”, usunięcie wina usuwa tłumaczenia |
+| `tasting_translations` | Wersje językowe nazwy, plakietki i opisu degustacji (Lab 14), klucz `(tasting_id, locale)` | jak wyżej |
 | `tastings` | Rodzaje degustacji z oferty | unikalna nazwa, czas, liczba osób i cena dodatnie |
 | `tasting_wines` | Wina podawane na degustacji (relacja M:N) | klucz główny złożony z obu kluczy obcych |
 | `tasting_sessions` | Terminy degustacji z liczbą miejsc | jeden termin na degustację i godzinę |
@@ -212,6 +253,7 @@ Indeksy poza kluczami głównymi i ograniczeniami `UNIQUE` (PostgreSQL nie tworz
 | `database/06-login-security.sql` | Lab 12: tabela `failed_logins` (dziennik nieudanych logowań: adres e-mail, IP, powód, przeglądarka, czas; bez haseł) z indeksami pod limit prób; można go uruchomić ponownie bez szkody |
 | `database/07-wine-photos.sql` | Lab 13: kolumna `wines.image_path` (ścieżka zdjęcia względem `public/`, `NULL` = brak zdjęcia) z ograniczeniem CHECK dopuszczającym tylko ścieżki w kształcie `uploads/wines/<32 znaki hex>.jpg|png`; można go uruchomić ponownie bez szkody |
 | `database/08-reservation-reminders.sql` | Lab 13: kolumna `reservations.reminder_sent_at` (kiedy przejęto rezerwację do przypomnienia) i częściowy indeks rezerwacji czekających na przypomnienie; można go uruchomić ponownie bez szkody |
+| `database/09-translations.sql` | Lab 14: kolumna `users.locale` (język konta), tabele `wine_translations` i `tasting_translations` oraz angielskie wersje 10 win i 3 degustacji demonstracyjnych; można go uruchomić ponownie bez szkody |
 
 Katalog `database/` jest zamontowany w kontenerze `db` jako `/docker-entrypoint-initdb.d`. PostgreSQL wykonuje te pliki **tylko raz, przy pierwszym starcie z pustym wolumenem** `pg-data`, w kolejności nazw. Jeśli wolumen już istnieje (baza była uruchomiona wcześniej), załaduj schemat ręcznie. Ścieżki wskazują plik wewnątrz kontenera, więc polecenia działają w każdej powłoce:
 
@@ -222,7 +264,7 @@ docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 \
   -f /docker-entrypoint-initdb.d/03-seed.sql
 ```
 
-Skrypty 01–03 nie są powtarzalne (tworzą tabele), a `04`–`08` są. Aby zacząć od zera i skasować dane bazy: `docker compose down -v`, a potem `docker compose up -d`.
+Skrypty 01–03 nie są powtarzalne (tworzą tabele), a `04`–`09` są. Aby zacząć od zera i skasować dane bazy: `docker compose down -v`, a potem `docker compose up -d`.
 
 ### Warstwa danych (Lab 8)
 
@@ -238,14 +280,14 @@ Repozytoria (interfejs plus implementacja dla PostgreSQL):
 
 | Interfejs | Implementacja | Zapytania |
 |-----------|---------------|-----------|
-| `WineRepositoryInterface` | `PostgresWineRepository` (oraz `ContentWineRepository` z pliku) | odczyt win (`findAll`, `findById`, `findRelated`) |
+| `WineRepositoryInterface` | `PostgresWineRepository` | odczyt win (`findAll`, `findById`, `findRelated`) |
 | `WineWriterInterface` | `PostgresWineRepository` | `create(WineData)`, `update(id, WineData)` i `delete(id)` w transakcjach, `findDataById` do formularza edycji; duplikat nazwy i rocznika rzuca `DuplicateWineException` |
 | `UserRepositoryInterface` | `PostgresUserRepository` (singleton: `PostgresUserRepository::instance()`) | `users JOIN roles`, `create` (duplikat adresu rzuca `EmailAlreadyUsedException`), `delete`; skrót hasła zwraca tylko `findByEmail` (logowanie) i `create`, a `findById` i `findAll` go nie pobierają |
 | `FailedLoginRepositoryInterface` | `PostgresFailedLoginRepository` | dziennik `failed_logins`: `record`, `recentForAccount`, `recentForIp` (dla limitu prób) |
 | `TastingRepositoryInterface` | `PostgresTastingRepository` | `tasting_wines JOIN wines` oraz widok `tasting_session_availability` (terminy z wolnymi miejscami: `findUpcomingSessions`, `findSession`) |
 | `ReservationRepositoryInterface` | `PostgresReservationRepository` | `book()` i `cancel()` w transakcji z `SELECT ... FOR UPDATE`, `findConfirmedByUser()`; błędy biznesowe jako `ReservationException` z powodem |
 
-Kontrolery dostają repozytorium przez konstruktor (domyślnie wersję dla PostgreSQL), więc w testach i w kolejnych laboratoriach można je podmienić. Formatowanie cen w jednym miejscu robi `App\Service\PriceFormatter`.
+Kontrolery dostają repozytorium przez konstruktor (domyślnie wersję dla PostgreSQL), więc w testach i w kolejnych laboratoriach można je podmienić. Formatowanie cen, liczb, czasu trwania i dat w jednym miejscu robi `App\Service\Formatter` (według języka interfejsu).
 
 Skrypty pokazowe uruchamiane w kontenerze `php`:
 
@@ -333,10 +375,14 @@ my-app/
 │   ├── demo-wines-crud.php  # pokaz operacji CRUD na repozytorium win (DTO WineData)
 │   └── send-tasting-reminders.php # zadanie CRON z Lab 13: przypomnienia o degustacjach (--within, --dry-run)
 ├── config/
-│   ├── content.php          # wszystkie teksty i dane marki (domyślnie Corvo Bianco), także treść e-maili (klucze mail.*)
+│   ├── content.php          # wszystkie teksty i dane marki po polsku (język domyślny), także treść e-maili (klucze mail.*)
+│   ├── content.en.php       # tłumaczenie angielskie, nakładane na polski katalog (brakujący klucz zostaje po polsku)
 │   ├── database.php         # dane połączenia z bazą (ze zmiennych środowiskowych)
 │   └── mail.php             # ustawienia SMTP i nadawcy (ze zmiennych środowiskowych MAIL_*, APP_URL)
 ├── database/                # skrypty SQL: schemat, indeksy, dane demonstracyjne, administracja użytkownikami (04), widok wolnych miejsc (05)
+│   └── export/vinokeep-export.sql # pełny eksport bazy (schemat + dane) do importu na pustą bazę
+├── docs/screenshots/        # zrzuty ekranu aplikacji i raportu Lighthouse (używane w README)
+├── tests/                   # testy PHPUnit (Service/, Model/, Support/), uruchamiane z phpunit.xml
 ├── docker/                  # Dockerfile'e i konfiguracja: nginx (szablon z HTTPS, wspólne nagłówki, limit i zasady dla uploads/), php (security.ini, uploads.ini, xdebug.ini), cron (crontab, start.sh), db
 ├── public/
 │   ├── index.php            # front controller, definicje tras
@@ -361,15 +407,16 @@ my-app/
 │   ├── Exception/           # HttpException i wyjątki 400, 401, 403, 404, ApiException (błędy JSON) oraz wyjątki domenowe (zajęty e-mail, duplikat wina, zablokowane konto, ReservationException)
 │   ├── Dto/WineData.php     # DTO z danymi wina do zapisu
 │   ├── Model/               # encje (Wine, User, Tasting, TastingSession), Value Object Email, enum Role i Permission, TastedWine
-│   ├── Repository/          # interfejsy i implementacje dla PostgreSQL (wina, użytkownicy, degustacje) oraz ContentWineRepository (plik)
+│   ├── Repository/          # interfejsy i implementacje dla PostgreSQL (wina, użytkownicy, degustacje) 
 │   ├── Service/
 │   │   ├── AuthService.php  # rejestracja i weryfikacja hasła
 │   │   ├── ImageUploader.php # bezpieczny upload zdjęcia: rozmiar, prawdziwy MIME, rozszerzenie, losowa nazwa
 │   │   ├── MailConfig.php   # ustawienia SMTP z config/mail.php
 │   │   ├── MailService.php  # wysyłka e-maili przez PHPMailer (powitanie, przypomnienie o degustacji)
-│   │   ├── PriceFormatter.php # formatowanie kwot z bazy („165 zł”)
+│   │   ├── Formatter.php    # ceny, liczby, czas trwania i daty według języka („165 zł”, „PLN 165”)
+│   │   ├── Locale.php       # język żądania (ciasteczko `lang`), bezpieczna ścieżka powrotu po zmianie języka
 │   │   ├── Session.php      # konfiguracja i uruchomienie sesji, logowanie i niszczenie sesji
-│   │   ├── SiteContent.php  # odczyt tekstów z config/content.php
+│   │   ├── SiteContent.php  # odczyt tekstów z katalogów config/content*.php (polski + nałożone tłumaczenie)
 │   │   ├── TastingReminderJob.php # logika zadania CRON: przejęcie rezerwacji, wysyłka, ponawianie po błędzie
 │   │   ├── UserAdminService.php # reguły panelu: kto kogo może blokować, usuwać i awansować
 │   │   └── Validator.php    # walidacja danych z formularzy po stronie serwera
@@ -398,12 +445,13 @@ Wygląd obu motywów opisują zmienne CSS w `public/css/style.css`: motyw jasny 
 |---|---|---|
 | GET | `/` | Strona główna |
 | GET | `/wines` | Katalog win; opcjonalny filtr `?type=red`, `white`, `rose` albo `sparkling` (inna wartość daje 400; strona błędu ma link „Zobacz wszystkie wina”) |
-| GET | `/wines/new` | Formularz nowego wina (`CELLAR_MASTER`, `WINERY_OWNER`); musi być zarejestrowana przed `/wines/{id}` |
+| GET | `/wines/new` | Formularz nowego wina (`CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`); musi być zarejestrowana przed `/wines/{id}` |
 | POST | `/wines` | Zapis nowego wina: błędy wracają do formularza (422), sukces przekierowuje na stronę wina |
 | GET | `/wines/{id}` | Strona wina z opisem, notatkami degustacyjnymi i propozycjami potraw; `id` niebędące dodatnią liczbą daje 400, a nieistniejące wino 404 |
-| GET | `/wines/{id}/edit` | Formularz edycji wina (`CELLAR_MASTER`, `WINERY_OWNER`) |
+| GET | `/wines/{id}/edit` | Formularz edycji wina (`CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`) |
 | POST | `/wines/{id}/edit` | Zapis zmian w winie |
-| POST | `/wines/{id}/delete` | Usunięcie wina (tylko `WINERY_OWNER`) |
+| POST | `/wines/{id}/delete` | Usunięcie wina (`ADMIN`, `WINERY_OWNER`) |
+| GET | `/language/{code}` | Zmiana języka (`pl` albo `en`): zapisuje ciasteczko `lang` i przekierowuje (303) na adres z `?return=`, o ile jest lokalny; nieznany kod daje 404 |
 | GET | `/tastings` | Degustacje |
 | GET | `/about` | O winnicy |
 | GET | `/login` | Formularz logowania |
@@ -425,7 +473,7 @@ Wygląd obu motywów opisują zmienne CSS w `public/css/style.css`: motyw jasny 
 
 Trasa może mieć parametr w klamrach, np. `/wines/{id}`. Router przekazuje go do akcji kontrolera jako tekst, a format sprawdza kontroler. Dzięki temu `/wines/abc` daje 400 (zły format), a `/wines/999` 404 (poprawny format, ale nie ma takiego wina). Parametry z query string (`?type=`) kontroler też waliduje i przy nieznanej wartości rzuca `BadRequestException`.
 
-Kontroler korzysta z `WineRepositoryInterface` (a `TastingController` z `TastingRepositoryInterface`), więc źródło win można podmienić bez zmian w jego logice. Domyślnie działa `PostgresWineRepository`, a identyfikator wina to `id` z tabeli `wines`. `ContentWineRepository` (lista z `config/content.php`, id to numer na liście) pozostaje jako druga implementacja tego samego interfejsu.
+Kontroler korzysta z `WineRepositoryInterface` (a `TastingController` z `TastingRepositoryInterface`), więc źródło win można podmienić bez zmian w jego logice. Domyślnie działa `PostgresWineRepository`, a identyfikator wina to `id` z tabeli `wines`.
 
 ## Obsługa błędów
 
@@ -669,9 +717,104 @@ Sprzątanie po teście: `docker compose exec db psql -U app -d app -c "DELETE FR
 | Upload | limit 2 MB, prawdziwy MIME, dozwolone rozszerzenia, losowa nazwa, zapis w `public/uploads/wines/`, w bazie tylko ścieżka (`ImageUploader`, `database/07-wine-photos.sql`) |
 | .env | `.env.example` w repozytorium, `.env` w `.gitignore`, hasła i adresy serwerów tylko w zmiennych środowiskowych |
 
+## Wielojęzyczność (Lab 14)
+
+Interfejs jest dostępny po polsku (język domyślny) i angielsku. Teksty nie są wpisane w kod widoków, tylko trzymane w katalogach `config/content.php` (PL) i `config/content.en.php` (EN).
+
+- **Wybór języka.** Przełącznik w nagłówku prowadzi do `GET /language/{code}?return=/ścieżka`. Kontroler (`LanguageController`) zapisuje wybór w ciasteczku `lang` (rok, `HttpOnly`, `SameSite=Lax`, `Secure` przy HTTPS) i przekierowuje z powrotem. Ścieżka powrotu musi być adresem lokalnym (`Locale::safeReturnPath()`: jeden `/` na początku, bez `//`, `\` i znaków sterujących), inaczej trafiamy na stronę główną, więc nie da się przekierować użytkownika na obcą stronę. Nieznany kod języka to 404, a nieznana wartość w ciasteczku jest ignorowana (język polski).
+- **Katalog tekstów.** `SiteContent::forLocale()` wczytuje polski katalog i nakłada na niego tłumaczenie (`SiteContent::merge()`): klucze z tablicami nazwanymi łączą się rekurencyjnie, a listy (np. statystyki, kroki) są podmieniane w całości. Brakujący klucz zostaje po polsku, a nie jako goły klucz. Test `TranslationsTest` pilnuje, żeby angielski miał każdy klucz polskiego, nie miał obcych kluczy i zachował te same znaczniki `{…}`.
+- **Co się tłumaczy.** Wszystkie teksty widoków i nagłówka, etykiety i podpowiedzi formularzy, komunikaty walidacji (serwer i JavaScript: layout przekazuje je w bloku `#js-messages`), komunikaty błędów HTML i JSON (`errors.*`, `api_errors.*`), komunikaty po przekierowaniu, wiadomości e-mail oraz atrybut `lang` strony. Tłumaczone są także dane z bazy: nazwy, opisy, notatki degustacyjne i potrawy win oraz nazwy, plakietki i opisy degustacji (patrz niżej). Strona 413 serwowana przez nginx jest statyczna, więc pokazuje oba języki.
+- **Formaty zależne od języka.** `App\Service\Formatter` bierze wzorce z sekcji `format` katalogu: data i godzina („5 grudnia 2026, 14:00” albo „December 5, 2026, 14:00”), kwota („165 zł” albo „PLN 165”), separator dziesiętny („13,5%” albo „13.5%”) i czas trwania z odmianą („1,5 godziny”, „2 godziny”, „5 godzin” albo „1.5 hours”).
+- **Treści z bazy.** Wiersze `wines` i `tastings` są wersją podstawową (polską), a tłumaczenia leżą w tabelach `wine_translations` i `tasting_translations` (klucz: id + kod języka; skrypt `database/09-translations.sql` zawiera wersję angielską wszystkich win i degustacji demonstracyjnych). Repozytoria łączą je `LEFT JOIN` i biorą tłumaczenie pole po polu (`COALESCE`), więc brakujące pole, a nawet cały brakujący język, zostawia tekst polski i strona nigdy nie pokazuje pustego miejsca. Potrawy wina w języku obcym są w kolumnie tablicowej `wine_translations.pairings`. Formularz dodawania i edycji wina zapisuje wersję podstawową (polską); tłumaczenie dopisuje się w tabeli `wine_translations`, a wino bez tłumaczenia jest w wersji angielskiej wyświetlane po polsku.
+- **Język konta i przypomnienia z CRON.** Konto zapamiętuje język w kolumnie `users.locale`: ustawia ją rejestracja (język, w którym była wyświetlana strona) oraz przełącznik języka u zalogowanego użytkownika. Zadanie CRON nie ma żądania ani ciasteczka, więc `PostgresReminderRepository` czyta `users.locale` razem z rezerwacją, tłumaczy nazwę degustacji na ten język, a `MailService::sendTastingReminder()` składa wiadomość (temat, treść, data, atrybut `lang`) w języku gościa. Nieznany kod języka w koncie wraca do polskiego.
+- **Dodanie języka.** Wystarczy plik `config/content.<kod>.php` i kod na liście `Locale::SUPPORTED`.
+
+## Testy jednostkowe (Lab 14)
+
+Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. Każda klasa ma przypadek poprawny i niepoprawny, a zależności (np. repozytorium nieudanych logowań) są podmieniane atrapą, więc testy są odizolowane od siebie.
+
+| Plik | Co sprawdza |
+|---|---|
+| `tests/Service/ValidatorTest.php` | reguły walidatora: poprawne dane, puste pole wymagane, zły e-mail, hasło, `matches`, liczby dziesiętne (przecinek i kropka, zakres, liczba miejsc), `in_list`, `max_bytes`, nieznana reguła |
+| `tests/Model/EmailTest.php` | normalizacja adresu, równość, odrzucanie błędnych adresów |
+| `tests/Model/RoleTest.php` | uprawnienia ról (gość, piwniczy, administrator, właściciel) |
+| `tests/Service/LoginThrottleTest.php` | limit prób logowania: brak blokady, piąty błąd, czas oczekiwania, limit na IP, wielkość liter w adresie |
+| `tests/Service/FormatterTest.php` | ceny, liczby, czas trwania (odmiana) i daty po polsku i angielsku, czas letni i zimowy |
+| `tests/Service/LocaleTest.php` | wybór języka z ciasteczka, wartości błędne, bezpieczna ścieżka powrotu |
+| `tests/Service/MailServiceTest.php` | przypomnienie o degustacji w języku konta gościa (angielskim i polskim) niezależnie od języka procesu, nieznany język wraca do polskiego |
+| `tests/Service/SiteContentTest.php` | klucze z kropką, znaczniki, scalanie tłumaczenia, listy |
+| `tests/Service/TranslationsTest.php` | kompletność i spójność katalogów PL i EN |
+
+**Uruchomienie (raz po pobraniu repozytorium).** PHPUnit jest zależnością deweloperską, więc obraz produkcyjny (`composer install --no-dev`) go nie zawiera. W działających kontenerach:
+
+```powershell
+docker compose exec php composer require --dev phpunit/phpunit:^11.5 --no-interaction
+docker compose exec php vendor/bin/phpunit
+```
+
+Pierwsze polecenie dopisuje PHPUnit do `composer.json` i `composer.lock` (te dwa pliki trzeba zatwierdzić), a kolejne uruchomienia to samo drugie polecenie. Po ponownym starcie kontenera `php` (który wykonuje `composer install --no-dev`) PHPUnit znika z `vendor/`; wtedy wystarczy `docker compose exec php composer install --no-interaction`. Oczekiwany wynik to `OK` bez ostrzeżeń.
+
+## Audyt WCAG (Lab 14)
+
+**Zakres.** Poziom WCAG 2.2 AA. Dwanaście widoków (strona główna, katalog win, strona wina, degustacje, o winnicy, logowanie, rejestracja, strona błędu 404, konto, panel użytkowników, formularz nowego wina i edycji), każdy w motywie jasnym i ciemnym oraz po polsku i po angielsku (48 przebiegów), a dodatkowo siedem widoków publicznych na ekranie telefonu (375 px).
+
+**Narzędzia i data.** 7 grudnia 2026: axe-core 4.14.1 (zestawy reguł `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` i `best-practice`) uruchamiany w Chrome oraz Lighthouse 13.7.0 (kategoria Accessibility). Obie kontrole wykonano na wersji aplikacji z tego laboratorium.
+
+| Narzędzie | Zakres | Wynik |
+|---|---|---|
+| axe-core | 48 przebiegów (12 widoków × 2 motywy × 2 języki) | 0 naruszeń |
+| axe-core | 7 widoków publicznych na 375 px × 2 języki | 0 naruszeń |
+| Lighthouse (Accessibility) | strona główna, katalog win, strona wina, degustacje, o winnicy, logowanie, rejestracja | 100 / 100 na każdej stronie |
+
+![Wynik Lighthouse dla strony głównej](docs/screenshots/lighthouse-accessibility-home.png)
+
+**Kontrole ręczne** (narzędzia automatyczne wykrywają tylko część problemów):
+
+- klawiatura: wszystkie elementy interaktywne dostępne klawiszem Tab w logicznej kolejności, każdy ma widoczny fokus (obrys 3 px),
+- ekran 320, 375, 768 i 1280 px: brak przewijania poziomego na siedmiu widokach publicznych w obu językach,
+- kontrast tekstu w hero na gradiencie (axe nie potrafi go ocenić): zmierzony na pikselach, najgorszy stosunek 5,7:1 (motyw ciemny) i 6,7:1 (jasny), wymóg 4,5:1,
+- `prefers-reduced-motion`: animacje wyłączone przy tym ustawieniu systemu,
+- brak testu czytnikiem ekranu (NVDA, VoiceOver): to ograniczenie audytu.
+
+**Wykryte i naprawione.** Audyt automatyczny nie zgłosił naruszeń, ale przegląd ręczny wykazał jeden brak.
+
+| Problem | Kryterium | Naprawa |
+|---|---|---|
+| Brak linku pomijającego nawigację: użytkownik klawiatury musiał na każdej stronie przejść przez cały nagłówek | 2.4.1 Bypass Blocks (A) | link „Przejdź do treści” jako pierwszy element strony, widoczny po fokusie, prowadzi do `<main id="main">` (klasa `.skip-link`); sprawdzone klawiaturą: Tab pokazuje link, Enter przenosi fokus na treść |
+| Wiadomości e-mail miały na stałe `lang="pl"` | 3.1.1 Language of Page (A) | atrybut `lang` pochodzi z katalogu tekstów wybranego języka |
+
+**Wymagania spełnione w nowych elementach laboratorium.**
+
+| Element | Kryterium | Rozwiązanie |
+|---|---|---|
+| Przełącznik języka | 3.1.2 Language of Parts (AA), 2.5.8 Target Size (AA), 1.4.1 Use of Color (A) | `lang` i `hreflang` na odnośnikach (nazwy języków w ich własnym języku), aktualny język oznaczony `aria-current="true"` i obramowaniem, cele co najmniej 44 × 24 px |
+| Komunikaty walidacji i błędów API | 3.3.1 Error Identification (A) | te same komunikaty w obu językach, także w JavaScript |
+| Strona 413 serwowana przez nginx | 3.1.2 Language of Parts (AA) | treść po polsku i po angielsku, angielska część w `lang="en"` |
+
+Wcześniejsze laboratoria dały m.in. etykiety i `aria-describedby` pól formularzy, `role="alert"` w podsumowaniu błędów i `role="status"` w komunikatach, motyw ciemny z kontrastem sprawdzonym w obu trybach oraz cele dotykowe co najmniej 24 px.
+
+## Eksport bazy danych (Lab 14)
+
+Plik `database/export/vinokeep-export.sql` to pełny eksport (`pg_dump`, PostgreSQL 16): schemat (tabele, widok wolnych miejsc, indeksy, ograniczenia) oraz dane demonstracyjne z tłumaczeniami (4 konta, 10 win, 3 degustacje, 15 terminów, 2 rezerwacje). Plik zawiera polecenia `DROP … IF EXISTS`, więc można go zaimportować zarówno do pustej bazy, jak i do bazy z poprzednią wersją schematu. Nie ma w nim właściciela ani uprawnień (`--no-owner --no-privileges`), więc importuje go dowolny użytkownik.
+
+```powershell
+# do działającego kontenera db (nazwa użytkownika i bazy z pliku .env)
+docker compose exec -T db psql -U app -d app -v ON_ERROR_STOP=1 < database/export/vinokeep-export.sql
+
+# do pustej bazy poza Dockerem
+createdb vinokeep
+psql -v ON_ERROR_STOP=1 -d vinokeep -f database/export/vinokeep-export.sql
+```
+
+Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błędów), po czym uruchomiono na niej aplikację: logowanie, katalog win (10 pozycji) i terminy degustacji działają. Katalog `database/export/` jest podkatalogiem `database/`, więc kontener `db` nie wykonuje go przy pierwszym starcie (wykonuje tylko pliki `01`–`09` z głównego katalogu); eksport służy do ręcznego odtworzenia bazy. Odświeżenie eksportu: `docker compose exec db pg_dump -U app --no-owner --no-privileges --clean --if-exists --inserts app > database/export/vinokeep-export.sql`.
+
+## Wdrożenie na serwer (planowane)
+
+Publiczne wdrożenie (Caddy jako reverse proxy z `compose.production.yaml`, domena w zmiennej `DOMAIN`) nie zostało jeszcze wykonane, więc aplikacja działa lokalnie w Dockerze (sekcja „Szybki start”). Adres wdrożenia pojawi się tutaj po publikacji.
+
 ## Zmiana tekstów i marki
 
-Nazwa winnicy, hasło, nazwa platformy, nawigacja i teksty interfejsu są w `config/content.php`. W tekstach można używać znaczników w stylu `{site.name}`, które są podstawiane z konfiguracji. Wina i degustacje (nazwy, opisy, ceny, terminy) pochodzą z bazy, czyli z `database/03-seed.sql`. Aby przygotować serwis dla innej winnicy, trzeba podmienić oba pliki; docelowo edycję przejmie panel administratora.
+Nazwa winnicy, hasło, nazwa platformy, nawigacja i teksty interfejsu są w `config/content.php` (polski) i `config/content.en.php` (angielski, tylko to, co się różni). W tekstach można używać znaczników w stylu `{site.name}`, które są podstawiane z konfiguracji. Wina i degustacje (nazwy, opisy, ceny, terminy) pochodzą z bazy, czyli z `database/03-seed.sql`. Aby przygotować serwis dla innej winnicy, trzeba podmienić oba pliki; docelowo edycję przejmie panel administratora.
 
 ## Zasady developmentu
 
