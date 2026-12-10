@@ -21,7 +21,7 @@ $tasting = [
     'wines.detail.finish' => $wine->finish,
 ];
 ?>
-<main class="page catalog-page wine--<?= $e($wine->category) ?>">
+<main id="main" tabindex="-1" class="page catalog-page wine--<?= $e($wine->category) ?>">
     <nav class="breadcrumb" aria-label="<?= $t('wines.detail.breadcrumb_label') ?>">
         <ol>
             <li><a href="/wines"><?= $t('nav.wines') ?></a></li>

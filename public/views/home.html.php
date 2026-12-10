@@ -1,4 +1,4 @@
-<main>
+<main id="main" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
         <div class="page hero-inner">
             <div class="hero-text">

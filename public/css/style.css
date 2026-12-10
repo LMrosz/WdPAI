@@ -211,6 +211,74 @@ html[data-theme-mode="dark"] .theme-toggle .icon-system {
   outline-offset: 2px;
 }
 
+/* Link "Przejdź do treści" (WCAG 2.4.1): niewidoczny, dopóki nie dostanie fokusu z klawiatury */
+.skip-link {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  z-index: 100;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-on-primary);
+  background-color: var(--color-button);
+  border: 1px solid var(--color-gold-trim);
+  border-radius: var(--radius);
+  font-weight: 600;
+  transform: translateY(-300%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* <main> dostaje fokus tylko programowo (po użyciu linku pomijającego); ramka wokół całej treści nie pomaga */
+main:focus {
+  outline: none;
+}
+
+/* Przełącznik języka: dwa linki obok siebie, aktualny język jest zaznaczony i nie jest linkiem */
+.lang-switch {
+  display: flex;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lang-switch :is(a, span) {
+  display: inline-block;
+  min-width: 2.75rem;
+  padding: var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.lang-switch a {
+  color: var(--color-muted);
+}
+
+.lang-switch a:hover {
+  color: var(--color-primary);
+  border-color: var(--color-gold-trim);
+}
+
+.lang-switch a:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+.lang-switch span {
+  color: var(--color-primary);
+  border-color: var(--color-gold);
+}
+
 .brand a {
   font-family: var(--font-serif);
   font-size: 1.5rem;

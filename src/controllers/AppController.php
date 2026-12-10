@@ -12,14 +12,13 @@ use App\Model\Role;
 use App\Model\User;
 use App\Repository\PostgresUserRepository;
 use App\Repository\UserRepositoryInterface;
+use App\Service\Locale;
 use App\Service\Session;
 use App\Service\SiteContent;
 use App\Service\Validator;
 
 abstract class AppController
 {
-    private static ?SiteContent $content = null;
-
     private ?UserRepositoryInterface $userRepository = null;
 
     /**
@@ -45,6 +44,9 @@ abstract class AppController
             'e' => static fn (mixed $value): string => self::escape($value),
             'csrf' => fn (): string => $this->csrfToken(),
             'authUser' => Session::user(),
+            'locale' => Locale::current(),
+            // adres bieżącej strony: po zmianie języka wracamy właśnie na niego
+            'currentPath' => Locale::safeReturnPath($_SERVER['REQUEST_URI'] ?? '/'),
             'canManageUsers' => $this->can(Permission::ManageUsers),
         ];
 
@@ -68,10 +70,10 @@ abstract class AppController
         require $viewsPath . 'layout.html.php';
     }
 
-    /** Teksty i dane marki winnicy (config/content.php). */
+    /** Teksty i dane marki winnicy w języku bieżącego żądania (config/content.php + config/content.<język>.php). */
     protected function content(): SiteContent
     {
-        return self::$content ??= SiteContent::fromFile(dirname(__DIR__, 2) . '/config/content.php');
+        return SiteContent::current();
     }
 
     /** Tekst z treści (bez escapowania) — np. do tytułu strony przekazywanego do widoku. */

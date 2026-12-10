@@ -7,7 +7,7 @@
  * @var list<string> $assignableRoles kody ról, które właściciel może nadać
  */
 ?>
-<main class="page catalog-page">
+<main id="main" tabindex="-1" class="page catalog-page">
     <section class="admin" aria-labelledby="admin-title"
         data-users-panel
         data-api-url="/api/users"

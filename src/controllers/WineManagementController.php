@@ -14,6 +14,7 @@ use App\Model\Wine;
 use App\Repository\PostgresWineRepository;
 use App\Repository\WineRepositoryInterface;
 use App\Repository\WineWriterInterface;
+use App\Service\Formatter;
 use App\Service\ImageUploader;
 use App\Service\Validator;
 
@@ -399,9 +400,9 @@ final class WineManagementController extends AppController
         return $value === '' ? null : $value;
     }
 
-    /** 165.0 daje "165", 72.5 daje "72,5". */
+    /** 165.0 daje "165", 72.5 daje "72,5" (PL) albo "72.5" (EN). */
     private function numberToInput(float $value): string
     {
-        return rtrim(rtrim(number_format($value, 2, ',', ''), '0'), ',');
+        return Formatter::numberForInput($value);
     }
 }

@@ -8,7 +8,7 @@
  * @var bool $canManageWines czy zalogowana rola może dodawać wina
  */
 ?>
-<main class="page catalog-page">
+<main id="main" tabindex="-1" class="page catalog-page">
     <section aria-labelledby="wines-title">
         <header class="catalog-header">
             <p class="eyebrow"><?= $t('wines.eyebrow') ?></p>

@@ -10,7 +10,7 @@
  * @var array|null $authUser
  */
 ?>
-<main class="page catalog-page">
+<main id="main" tabindex="-1" class="page catalog-page">
     <section aria-labelledby="tastings-title" data-reservations
         data-sessions-url="/api/tasting-sessions"
         data-reservations-url="/api/reservations"

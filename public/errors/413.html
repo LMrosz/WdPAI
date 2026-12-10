@@ -23,7 +23,8 @@
 <body>
     <!--
         Strona błędu 413 serwowana przez nginx (error_page w docker/nginx/app-common.conf). Nginx odrzuca zbyt duże żądanie
-        zanim trafi ono do PHP, więc strony nie może narysować aplikacja i jest ona statyczna. Wygląda jak strona błędu
+        zanim trafi ono do PHP, więc strony nie może narysować aplikacja i jest ona statyczna (a skoro nie zna języka wybranego
+        w aplikacji, pokazuje treść w obu językach: polskim i angielskim). Wygląda jak strona błędu
         aplikacji (views/error.html.php), a limit w tekście odpowiada ImageUploader (2 MB).
     -->
     <header class="site-header">
@@ -38,6 +39,11 @@
             <p>Wysłany plik jest za duży. Zdjęcie butelki może mieć najwyżej 2 MB w formacie JPG lub PNG. Wybierz mniejszy plik i spróbuj ponownie. Dane wpisane w formularzu nie zostały zapisane.</p>
             <p class="auth-back"><a href="/wines">Wróć do katalogu win</a></p>
             <p class="auth-back"><a href="/">Wróć na stronę główną</a></p>
+            <div lang="en">
+                <p>The file you sent is too large. A bottle photo can be at most 2 MB, as a JPG or PNG. Choose a smaller file and try again. The data you entered in the form was not saved.</p>
+                <p class="auth-back"><a href="/wines">Back to the wine catalog</a></p>
+                <p class="auth-back"><a href="/">Back to the home page</a></p>
+            </div>
         </section>
     </main>
 </body>
