@@ -172,7 +172,7 @@ function initReservations(root) {
 
     function buildMine(session) {
         const box = element('div', 'session-booking session-booking--mine');
-        const info = element('span', '', format(text.mine, { seats: session.myReservation.seats }));
+        const info = element('span', '', format(text.mine, { seats: session.myReservation.seats, total: session.myReservation.total }));
         const button = element('button', 'button button--small button-danger', text.cancel);
 
         box.dataset.sessionBooking = '';
@@ -214,7 +214,7 @@ function initReservations(root) {
             const payload = await request('POST', reservationsUrl, { sessionId: session.id, seats });
 
             renderSession(payload.session, hadFocus);
-            setStatus(format(text.done_booked, { date: payload.session.label, seats: payload.reservation.seats }));
+            setStatus(format(text.done_booked, { date: payload.session.label, seats: payload.reservation.seats, total: payload.reservation.total }));
         } catch (error) {
             setBusy(form, false);
             setError(error.message);
