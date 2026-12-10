@@ -7,7 +7,8 @@ namespace App\Repository;
 use App\Model\TastedWine;
 use App\Model\Tasting;
 use App\Model\TastingSession;
-use App\Service\PriceFormatter;
+use App\Service\Formatter;
+use App\Service\Locale;
 use PDO;
 
 /**
@@ -15,10 +16,18 @@ use PDO;
  * (wina i terminy mnożyłyby się nawzajem): degustacje, ich wina (JOIN tasting_wines → wines)
  * oraz terminy z widoku tasting_session_availability, który liczy zajęte miejsca
  * (LEFT JOIN reservations + GROUP BY) w jednym miejscu, także dla rezerwacji.
+ *
+ * Nazwy i opisy są w wersji podstawowej (polskiej) w tabelach tastings i wines, a tłumaczenia w
+ * tasting_translations i wine_translations; odczyt bierze język bieżącego żądania pole po polu (COALESCE),
+ * więc brakujące tłumaczenie zostawia tekst polski.
  */
 final class PostgresTastingRepository implements TastingRepositoryInterface
 {
-    private const SESSION_COLUMNS = 'SELECT session_id, tasting_id, tasting_name, starts_at, seats_total, seats_booked, max_seats';
+    /** Pierwszy parametr pozycyjny to język (LEFT JOIN z tłumaczeniami nazw degustacji). */
+    private const SESSION_SELECT = 'SELECT v.session_id, v.tasting_id, COALESCE(tt.name, v.tasting_name) AS tasting_name,
+        v.starts_at, v.seats_total, v.seats_booked, v.max_seats
+        FROM tasting_session_availability v
+        LEFT JOIN tasting_translations tt ON tt.tasting_id = v.tasting_id AND tt.locale = ?';
 
     public function __construct(private readonly PDO $database)
     {
@@ -26,10 +35,16 @@ final class PostgresTastingRepository implements TastingRepositoryInterface
 
     public function findAll(): array
     {
-        $rows = $this->database->query(
-            'SELECT id, name, badge, description, duration_minutes, max_group_size, price_per_person
-             FROM tastings ORDER BY id'
-        )->fetchAll();
+        $statement = $this->database->prepare(
+            'SELECT t.id, COALESCE(tt.name, t.name) AS name, COALESCE(tt.badge, t.badge) AS badge,
+                    COALESCE(tt.description, t.description) AS description,
+                    t.duration_minutes, t.max_group_size, t.price_per_person
+             FROM tastings t
+             LEFT JOIN tasting_translations tt ON tt.tasting_id = t.id AND tt.locale = ?
+             ORDER BY t.id'
+        );
+        $statement->execute([Locale::current()]);
+        $rows = $statement->fetchAll();
 
         $ids = array_map(static fn (array $row): int => (int) $row['id'], $rows);
         $wines = $this->loadWines($ids);
@@ -44,7 +59,7 @@ final class PostgresTastingRepository implements TastingRepositoryInterface
                 description: $row['description'],
                 durationMinutes: (int) $row['duration_minutes'],
                 maxGroupSize: (int) $row['max_group_size'],
-                pricePerPerson: PriceFormatter::format((string) $row['price_per_person']),
+                pricePerPerson: Formatter::price((string) $row['price_per_person']),
                 badge: $row['badge'],
                 wines: $wines[$id] ?? [],
                 sessions: $sessions[$id] ?? [],
@@ -65,13 +80,14 @@ final class PostgresTastingRepository implements TastingRepositoryInterface
         }
 
         $statement = $this->database->prepare(
-            'SELECT tw.tasting_id, w.id, w.name, w.vintage
+            'SELECT tw.tasting_id, w.id, COALESCE(wt.name, w.name) AS name, w.vintage
              FROM tasting_wines tw
              JOIN wines w ON w.id = tw.wine_id
+             LEFT JOIN wine_translations wt ON wt.wine_id = w.id AND wt.locale = ?
              WHERE tw.tasting_id IN (' . $this->placeholders($tastingIds) . ')
              ORDER BY tw.tasting_id, w.id'
         );
-        $statement->execute($tastingIds);
+        $statement->execute([Locale::current(), ...$tastingIds]);
 
         $wines = [];
 
@@ -97,13 +113,12 @@ final class PostgresTastingRepository implements TastingRepositoryInterface
         }
 
         $statement = $this->database->prepare(
-            self::SESSION_COLUMNS . '
-             FROM tasting_session_availability
-             WHERE tasting_id IN (' . $this->placeholders($tastingIds) . ')
-               AND starts_at >= CURRENT_TIMESTAMP
-             ORDER BY starts_at'
+            self::SESSION_SELECT . '
+             WHERE v.tasting_id IN (' . $this->placeholders($tastingIds) . ')
+               AND v.starts_at >= CURRENT_TIMESTAMP
+             ORDER BY v.starts_at'
         );
-        $statement->execute($tastingIds);
+        $statement->execute([Locale::current(), ...$tastingIds]);
 
         $sessions = [];
 
@@ -116,22 +131,21 @@ final class PostgresTastingRepository implements TastingRepositoryInterface
 
     public function findUpcomingSessions(): array
     {
-        $rows = $this->database->query(
-            self::SESSION_COLUMNS . '
-             FROM tasting_session_availability
-             WHERE starts_at >= CURRENT_TIMESTAMP
-             ORDER BY starts_at, session_id'
-        )->fetchAll();
+        $statement = $this->database->prepare(
+            self::SESSION_SELECT . '
+             WHERE v.starts_at >= CURRENT_TIMESTAMP
+             ORDER BY v.starts_at, v.session_id'
+        );
+        $statement->execute([Locale::current()]);
+        $rows = $statement->fetchAll();
 
         return array_map($this->mapSession(...), $rows);
     }
 
     public function findSession(int $sessionId): ?TastingSession
     {
-        $statement = $this->database->prepare(
-            self::SESSION_COLUMNS . ' FROM tasting_session_availability WHERE session_id = :id'
-        );
-        $statement->execute(['id' => $sessionId]);
+        $statement = $this->database->prepare(self::SESSION_SELECT . ' WHERE v.session_id = ?');
+        $statement->execute([Locale::current(), $sessionId]);
         $row = $statement->fetch();
 
         return $row === false ? null : $this->mapSession($row);

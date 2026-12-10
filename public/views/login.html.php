@@ -17,7 +17,7 @@ $fields = [
 ];
 $labels = array_column($fields, 'label', 'name');
 ?>
-<main class="page auth">
+<main id="main" tabindex="-1" class="page auth">
     <section class="auth-card" aria-labelledby="login-title">
         <h1 id="login-title"><?= $t('login.title') ?></h1>
         <?php if ($registered): ?>
