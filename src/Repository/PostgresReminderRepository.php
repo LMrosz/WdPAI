@@ -8,7 +8,10 @@ use App\Model\TastingReminder;
 use App\Model\TastingSession;
 use PDO;
 
-/** Rezerwacje do przypomnienia z PostgreSQL (kolumna reservations.reminder_sent_at, patrz database/08). */
+/**
+ * Rezerwacje do przypomnienia z PostgreSQL (kolumna reservations.reminder_sent_at, patrz database/08).
+ * Nazwa degustacji jest w języku konta gościa (users.locale, tłumaczenia z database/09).
+ */
 final class PostgresReminderRepository implements ReminderRepositoryInterface
 {
     public function __construct(private readonly PDO $database)
@@ -20,11 +23,13 @@ final class PostgresReminderRepository implements ReminderRepositoryInterface
         $statement = $this->database->prepare(
             "SELECT r.id AS reservation_id, r.seats, u.email,
                     COALESCE(u.display_name, split_part(u.email, '@', 1)) AS user_name,
-                    s.id AS session_id, s.tasting_id, s.starts_at, s.seats_total, t.name AS tasting_name
+                    u.locale, s.id AS session_id, s.tasting_id, s.starts_at, s.seats_total,
+                    COALESCE(tt.name, t.name) AS tasting_name
              FROM reservations r
              JOIN users u ON u.id = r.user_id
              JOIN tasting_sessions s ON s.id = r.session_id
              JOIN tastings t ON t.id = s.tasting_id
+             LEFT JOIN tasting_translations tt ON tt.tasting_id = t.id AND tt.locale = u.locale
              WHERE r.status = 'confirmed'
                AND r.reminder_sent_at IS NULL
                AND s.starts_at > :now
@@ -49,6 +54,7 @@ final class PostgresReminderRepository implements ReminderRepositoryInterface
                     tastingId: (int) $row['tasting_id'],
                     tastingName: (string) $row['tasting_name'],
                 ),
+                locale: (string) $row['locale'],
             ),
             $statement->fetchAll(),
         );

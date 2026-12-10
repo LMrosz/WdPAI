@@ -7,6 +7,7 @@ use App\Controller\AccountController;
 use App\Controller\AdminController;
 use App\Controller\DefaultController;
 use App\Controller\ErrorController;
+use App\Controller\LanguageController;
 use App\Controller\ReservationApiController;
 use App\Controller\SecurityController;
 use App\Controller\TastingController;
@@ -57,6 +58,7 @@ $routing->get('/api/users', UserApiController::class, 'index');
 $routing->delete('/api/users/{id}', UserApiController::class, 'delete');
 $routing->patch('/api/users/{id}/block', UserApiController::class, 'block');
 $routing->patch('/api/users/{id}/role', UserApiController::class, 'role');
+$routing->get('/language/{code}', LanguageController::class, 'switch');
 $routing->get('/', DefaultController::class, 'index');
 
 // Żądania do /api/ dostają błędy w formacie JSON, reszta aplikacji strony błędów HTML.

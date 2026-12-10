@@ -33,14 +33,16 @@ final class MailService
         $this->newMailer = $newMailer ?? static fn (): PHPMailer => new PHPMailer(true);
     }
 
-    /** Serwis ze standardową konfiguracją aplikacji (config/mail.php i config/content.php). */
+    /**
+     * Serwis ze standardową konfiguracją aplikacji (config/mail.php) i tekstami w języku bieżącego żądania:
+     * użytkownik, który założył konto po angielsku, dostaje angielską wiadomość. Zadanie CRON nie ma
+     * żądania ani ciasteczka, więc przypomnienie wybiera język z konta gościa (TastingReminder::$locale).
+     */
     public static function create(): self
     {
-        $root = dirname(__DIR__, 2);
-
         return new self(
-            MailConfig::fromFile($root . '/config/mail.php'),
-            SiteContent::fromFile($root . '/config/content.php'),
+            MailConfig::fromFile(dirname(__DIR__, 2) . '/config/mail.php'),
+            SiteContent::current(),
         );
     }
 
@@ -95,10 +97,20 @@ final class MailService
      */
     public function sendTastingReminder(TastingReminder $reminder): void
     {
+        $locale = Locale::isSupported($reminder->locale) ? $reminder->locale : Locale::DEFAULT;
+
+        if ($this->content->text('site.locale') !== $locale) {
+            // wiadomość w języku konta gościa, a nie w języku procesu (CRON działa w domyślnym)
+            $this->withContent(SiteContent::forLocale(dirname(__DIR__, 2) . '/config', $locale))
+                ->sendTastingReminder($reminder);
+
+            return;
+        }
+
         $name = $this->cleanName($reminder->userName);
         $details = [
             'tasting' => $reminder->session->tastingName,
-            'date' => $reminder->session->startsAtLabel(),
+            'date' => $reminder->session->startsAtLabel($this->content),
             'seats' => $reminder->seats,
         ];
         $link = $this->link('/tastings');
@@ -114,6 +126,12 @@ final class MailService
             ],
             $link === '' ? null : [$this->content->text('mail.reminder.button'), $link],
         );
+    }
+
+    /** Ten sam serwis z innym katalogiem tekstów (inny język wiadomości). */
+    private function withContent(SiteContent $content): self
+    {
+        return new self($this->config, $content, $this->newMailer);
     }
 
     /**
@@ -204,7 +222,7 @@ final class MailService
 
         $body .= '<p style="margin:24px 0 0;color:#5e4b50;">' . $escape($signature) . '</p>';
 
-        return '<!doctype html><html lang="pl"><body style="margin:0;padding:24px;background:#fbf6f3;'
+        return '<!doctype html><html lang="' . $escape($this->content->text('site.locale')) . '"><body style="margin:0;padding:24px;background:#fbf6f3;'
             . 'font-family:Georgia,\'Times New Roman\',serif;">'
             . '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-top:4px solid #d4af37;padding:32px;">'
             . '<h1 style="margin:0 0 24px;font-size:22px;color:#6b1d2f;">' . $brand . '</h1>'

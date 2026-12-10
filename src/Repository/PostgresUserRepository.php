@@ -64,11 +64,11 @@ final class PostgresUserRepository implements UserRepositoryInterface
         return $this->mapRow($statement->fetch());
     }
 
-    public function create(Email $email, string $passwordHash, Role $role, ?string $displayName = null): User
+    public function create(Email $email, string $passwordHash, Role $role, ?string $displayName = null, string $locale = 'pl'): User
     {
         $statement = $this->database->prepare(
-            'INSERT INTO users (email, password_hash, display_name, role_id)
-             VALUES (:email, :password_hash, :display_name, (SELECT id FROM roles WHERE code = :role))
+            'INSERT INTO users (email, password_hash, display_name, role_id, locale)
+             VALUES (:email, :password_hash, :display_name, (SELECT id FROM roles WHERE code = :role), :locale)
              RETURNING id'
         );
 
@@ -78,6 +78,7 @@ final class PostgresUserRepository implements UserRepositoryInterface
                 'password_hash' => $passwordHash,
                 'display_name' => $displayName,
                 'role' => $role->value,
+                'locale' => $locale,
             ]);
         } catch (PDOException $exception) {
             if ($exception->getCode() === self::UNIQUE_VIOLATION) {
@@ -102,6 +103,18 @@ final class PostgresUserRepository implements UserRepositoryInterface
             fn (array $row): User => $this->mapRow($row) ?? throw new \LogicException('Pusty wiersz konta.'),
             $statement->fetchAll(),
         );
+    }
+
+    public function changeLocale(int $id, string $locale): bool
+    {
+        $statement = $this->database->prepare(
+            'UPDATE users SET locale = :locale, updated_at = CURRENT_TIMESTAMP WHERE id = :id AND locale <> :locale'
+        );
+        $statement->bindValue('locale', $locale);
+        $statement->bindValue('id', $id, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->rowCount() > 0;
     }
 
     public function setBlocked(int $id, bool $blocked): bool
