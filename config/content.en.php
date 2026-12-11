@@ -333,7 +333,7 @@ return [
         'seats_label' => 'Number of people',
         'book' => 'Book',
         'book_label' => 'Book the date {date}',
-        'mine' => 'Your booking: {seats} pers.',
+        'mine' => 'Your booking: {seats} pers., total {total}',
         'cancel' => 'Cancel booking',
         'cancel_label' => 'Cancel the booking for {date}',
         'invalid_seats' => 'Enter a number of people from 1 to {max}.',
