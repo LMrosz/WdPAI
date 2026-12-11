@@ -12,33 +12,12 @@
  * i canChangeRole tylko ukrywają przyciski, a reguły i tak sprawdza API przy każdej akcji.
  */
 import { loadMessages, format } from './modules/messages.js';
-
-const REQUEST_TIMEOUT_MS = 15000;
+import { createApiClient } from './modules/api-client.js';
+import { element } from './modules/dom.js';
 
 const messages = loadMessages();
 const text = messages.admin ?? {};
 const roleNames = messages.roles ?? {};
-
-/** Błąd żądania do API: message to tekst do pokazania, status to kod HTTP (0 = brak połączenia). */
-class ApiError extends Error {
-    constructor(message, status) {
-        super(message);
-        this.status = status;
-    }
-}
-
-/** Element z klasą i tekstem (textContent, więc bez interpretowania HTML). */
-function element(tag, className = '', content = '') {
-    const node = document.createElement(tag);
-
-    if (className !== '') {
-        node.className = className;
-    }
-
-    node.textContent = content;
-
-    return node;
-}
 
 function button(label, action, className, ariaLabel = null) {
     const node = element('button', className, label);
@@ -67,46 +46,11 @@ function initUsersPanel(panel) {
     let users = [];
 
     /** Jedno miejsce wysyłające żądania: dokłada nagłówki i zamienia każdą porażkę na ApiError. */
-    async function request(method, url, body = undefined) {
-        const headers = { Accept: 'application/json', 'X-CSRF-Token': csrfToken };
-        const options = { method, headers, credentials: 'same-origin' };
-
-        if (typeof AbortSignal.timeout === 'function') {
-            options.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-        }
-
-        if (body !== undefined) {
-            headers['Content-Type'] = 'application/json';
-            options.body = JSON.stringify(body);
-        }
-
-        let response;
-
-        try {
-            response = await fetch(url, options);
-        } catch (error) {
-            // brak sieci, przerwane połączenie albo przekroczony czas
-            throw new ApiError(text.error_network, 0);
-        }
-
-        if (response.status === 204) {
-            return null;
-        }
-
-        let payload = null;
-
-        try {
-            payload = await response.json();
-        } catch (error) {
-            // odpowiedź nie jest JSON-em (np. awaria serwera www), zostaje komunikat ogólny
-        }
-
-        if (!response.ok) {
-            throw new ApiError(payload?.error?.message ?? text.error_unknown, response.status);
-        }
-
-        return payload;
-    }
+    const request = createApiClient({
+        csrfToken,
+        errorNetwork: text.error_network,
+        errorUnknown: text.error_unknown,
+    });
 
     function setStatus(message) {
         status.textContent = message;

@@ -12,32 +12,12 @@
  * Serwer jest źródłem prawdy: limity miejsc sprawdza transakcja w bazie, a nie atrybuty pola.
  */
 import { loadMessages, format } from './modules/messages.js';
-
-const REQUEST_TIMEOUT_MS = 15000;
+import { createApiClient } from './modules/api-client.js';
+import { element } from './modules/dom.js';
 
 const messages = loadMessages();
 const text = messages.reservations ?? {};
 const seatsText = messages.tastings ?? {};
-
-/** Błąd żądania do API: message to tekst do pokazania, status to kod HTTP (0 = brak połączenia). */
-class ApiError extends Error {
-    constructor(message, status) {
-        super(message);
-        this.status = status;
-    }
-}
-
-function element(tag, className = '', content = '') {
-    const node = document.createElement(tag);
-
-    if (className !== '') {
-        node.className = className;
-    }
-
-    node.textContent = content;
-
-    return node;
-}
 
 function initReservations(root) {
     const sessionsUrl = root.dataset.sessionsUrl;
@@ -50,46 +30,11 @@ function initReservations(root) {
     /** Ostatnio pobrane dane terminów; potrzebne do podpisów przycisków i komunikatów. */
     const known = new Map();
 
-    async function request(method, url, body = undefined) {
-        const headers = { Accept: 'application/json' };
-        const options = { method, headers, credentials: 'same-origin' };
-
-        if (csrfToken !== null) {
-            headers['X-CSRF-Token'] = csrfToken;
-        }
-
-        if (typeof AbortSignal.timeout === 'function') {
-            options.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
-        }
-
-        if (body !== undefined) {
-            headers['Content-Type'] = 'application/json';
-            options.body = JSON.stringify(body);
-        }
-
-        let response;
-
-        try {
-            response = await fetch(url, options);
-        } catch (error) {
-            // brak sieci, przerwane połączenie albo przekroczony czas
-            throw new ApiError(text.error_network, 0);
-        }
-
-        let payload = null;
-
-        try {
-            payload = await response.json();
-        } catch (error) {
-            // odpowiedź nie jest JSON-em (np. awaria serwera www)
-        }
-
-        if (!response.ok) {
-            throw new ApiError(payload?.error?.message ?? text.error_unknown, response.status);
-        }
-
-        return payload;
-    }
+    const request = createApiClient({
+        csrfToken,
+        errorNetwork: text.error_network,
+        errorUnknown: text.error_unknown,
+    });
 
     function setStatus(message) {
         status.textContent = message;

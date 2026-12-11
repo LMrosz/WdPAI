@@ -69,16 +69,7 @@ $tasting = [
                 <?php if ($wine->hasTastingNotes()): ?>
                     <section aria-labelledby="wine-tasting-title">
                         <h2 id="wine-tasting-title"><?= $t('wines.detail.tasting_title') ?></h2>
-                        <dl class="wine-tasting">
-                            <?php foreach ($tasting as $labelKey => $value): ?>
-                                <?php if ($value !== null): ?>
-                                    <div>
-                                        <dt><?= $t($labelKey) ?></dt>
-                                        <dd><?= $e($value) ?></dd>
-                                    </div>
-                                <?php endif; ?>
-                            <?php endforeach; ?>
-                        </dl>
+                        <?php $definitions = $tasting; $definitionClass = 'wine-tasting'; require __DIR__ . '/partials/definition-list.html.php'; ?>
                     </section>
                 <?php endif; ?>
 
@@ -96,16 +87,7 @@ $tasting = [
 
             <aside class="card wine-aside" aria-labelledby="wine-facts-title">
                 <h2 id="wine-facts-title"><?= $t('wines.detail.facts_title') ?></h2>
-                <dl class="wine-facts">
-                    <?php foreach ($facts as $labelKey => $value): ?>
-                        <?php if ($value !== null && $value !== ''): ?>
-                            <div>
-                                <dt><?= $t($labelKey) ?></dt>
-                                <dd><?= $e($value) ?></dd>
-                            </div>
-                        <?php endif; ?>
-                    <?php endforeach; ?>
-                </dl>
+                <?php $definitions = $facts; $definitionClass = 'wine-facts'; require __DIR__ . '/partials/definition-list.html.php'; ?>
                 <?php if ($canManageWines || $canDeleteWines): ?>
                     <div class="wine-actions">
                         <?php if ($canManageWines): ?>

@@ -411,7 +411,7 @@ my-app/
 │   ├── css/style.css        # design system „Terroir & Heritage Luxe”, tokeny obu motywów
 │   ├── js/theme.js          # przełącznik motywu jasny/ciemny/systemowy
 │   ├── js/app.js            # punkt wejścia JavaScriptu (moduł ES), uruchamia moduły z js/modules/
-│   ├── js/modules/          # walidacja formularzy, pokaż hasło, licznik znaków, wyszukiwarka win
+│   ├── js/modules/          # walidacja formularzy, pokaż hasło, licznik znaków, wyszukiwarka win, wspólny klient API i helper DOM
 │   ├── js/users.js          # panel użytkowników (Fetch API), ładowany tylko na /admin/users
 │   ├── js/reservations.js   # rezerwacje terminów (Fetch API), ładowany tylko na /tastings
 │   └── views/               # widoki *.html.php (sam element <main>)
@@ -420,7 +420,7 @@ my-app/
 │       ├── account.html.php # konto zalogowanego użytkownika
 │       ├── admin-users.html.php # panel użytkowników (szkielet, listę rysuje js/users.js)
 │       ├── wine-form.html.php # formularz dodawania i edycji wina
-│       └── partials/        # wspólne head, header, footer, pola formularzy, pole tokenu CSRF
+│       └── partials/        # wspólne head, header, footer, pola formularzy, pole tokenu CSRF, przełączniki języka i waluty, lista definicji
 ├── src/
 │   ├── Database.php         # tworzy połączenie PDO z PostgreSQL
 │   ├── Routing.php          # router
@@ -436,6 +436,7 @@ my-app/
 │   │   ├── Formatter.php    # ceny, liczby, czas trwania i daty według języka („165 zł”, „PLN 165”)
 │   │   ├── CurrencyContext.php # waluta cen żądania (ciasteczko `currency`), lista walut do wyboru, awaria bazy zostawia złotego
 │   │   ├── Locale.php       # język żądania (ciasteczko `lang`), bezpieczna ścieżka powrotu po zmianie języka
+│   │   ├── PreferenceCookie.php # wspólny odczyt i zapis ciasteczek `lang` i `currency` (rok, HttpOnly, SameSite=Lax, Secure przy HTTPS)
 │   │   ├── Session.php      # konfiguracja i uruchomienie sesji, logowanie i niszczenie sesji
 │   │   ├── SiteContent.php  # odczyt tekstów z katalogów config/content*.php (polski + nałożone tłumaczenie)
 │   │   ├── TastingReminderJob.php # logika zadania CRON: przejęcie rezerwacji, wysyłka, ponawianie po błędzie
@@ -530,6 +531,8 @@ JavaScript jest dodatkiem do działającej strony (progressive enhancement): bez
 | `char-counter.js` | licznik znaków pod polami wieloliniowymi z limitem |
 | `wine-search.js` | wyszukiwarka w katalogu win: filtruje karty na bieżąco, bez wielkości liter i polskich znaków |
 | `messages.js` | odczyt tekstów interfejsu przekazanych przez layout |
+| `api-client.js` | wspólne żądania Fetch API do JSON-a (nagłówki, token CSRF, limit czasu, `ApiError`), używane przez panel użytkowników i rezerwacje |
+| `dom.js` | `element()`: budowanie elementu z klasą i tekstem przez `textContent` (bez `innerHTML`) |
 
 Jak działa walidacja w przeglądarce:
 
@@ -775,6 +778,7 @@ Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. 
 | `tests/Model/CurrencyTest.php` | przeliczenie z PLN po kursie, zaokrąglenie do dwóch miejsc, kurs odwrotny |
 | `tests/Service/CurrencyContextTest.php` | waluta z ciasteczka, wartości błędne wracają do złotego, wielkość liter w kodzie, awaria bazy zostawia samego złotego |
 | `tests/Service/LocaleTest.php` | wybór języka z ciasteczka, wartości błędne, bezpieczna ścieżka powrotu |
+| `tests/Service/PreferenceCookieTest.php` | odczyt ciasteczka ustawień: brak, tekst, wartość nietekstowa |
 | `tests/Service/MailServiceTest.php` | przypomnienie o degustacji w języku konta gościa (angielskim i polskim) niezależnie od języka procesu, kwota rezerwacji w jej walucie zapisana według języka wiadomości, nieznany język wraca do polskiego |
 | `tests/Service/SiteContentTest.php` | klucze z kropką, znaczniki, scalanie tłumaczenia, listy |
 | `tests/Service/TranslationsTest.php` | kompletność i spójność katalogów PL i EN |

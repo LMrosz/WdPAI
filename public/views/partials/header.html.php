@@ -24,29 +24,35 @@
             </ul>
         </nav>
         <div class="header-tools">
-            <ul class="lang-switch" aria-label="<?= $t('lang.label') ?>">
-                <?php foreach (['pl', 'en'] as $code): ?>
-                    <li>
-                        <?php if ($code === $locale): ?>
-                            <span lang="<?= $e($code) ?>" aria-current="true"><?= $t('lang.' . $code) ?></span>
-                        <?php else: ?>
-                            <a href="/language/<?= $e($code) ?>?return=<?= $e(rawurlencode($currentPath)) ?>" lang="<?= $e($code) ?>" hreflang="<?= $e($code) ?>"><?= $t('lang.' . $code) ?></a>
-                        <?php endif; ?>
-                    </li>
-                <?php endforeach; ?>
-            </ul>
+            <?php
+            $returnQuery = '?return=' . rawurlencode($currentPath);
+            $switcherLabel = $content->text('lang.label');
+            $switcherClass = '';
+            $switcherOptions = array_map(
+                static fn (string $code): array => [
+                    'label' => $content->text('lang.' . $code),
+                    'href' => '/language/' . $code . $returnQuery,
+                    'current' => $code === $locale,
+                    'lang' => $code,
+                ],
+                ['pl', 'en'],
+            );
+            require __DIR__ . '/switcher.html.php';
+            ?>
             <?php if (count($currencies) > 1): ?>
-                <ul class="lang-switch currency-switch" aria-label="<?= $t('currency.label') ?>">
-                    <?php foreach ($currencies as $option): ?>
-                        <li>
-                            <?php if ($option->code === $currency->code): ?>
-                                <span aria-current="true"><?= $e($option->code) ?></span>
-                            <?php else: ?>
-                                <a href="/currency/<?= $e($option->code) ?>?return=<?= $e(rawurlencode($currentPath)) ?>"><?= $e($option->code) ?></a>
-                            <?php endif; ?>
-                        </li>
-                    <?php endforeach; ?>
-                </ul>
+                <?php
+                $switcherLabel = $content->text('currency.label');
+                $switcherClass = 'currency-switch';
+                $switcherOptions = array_map(
+                    static fn (App\Model\Currency $option): array => [
+                        'label' => $option->code,
+                        'href' => '/currency/' . $option->code . $returnQuery,
+                        'current' => $option->code === $currency->code,
+                    ],
+                    $currencies,
+                );
+                require __DIR__ . '/switcher.html.php';
+                ?>
             <?php endif; ?>
             <button type="button" class="theme-toggle"
                 data-toggle-label="<?= $t('theme.toggle') ?>"

@@ -73,12 +73,10 @@ final class ReservationApiController extends AppController
             throw new ApiException(422, 'invalid_seats');
         }
 
-        try {
-            // waluta cen z ciasteczka; kurs i kwotę zapisuje repozytorium w tej samej transakcji co rezerwację
-            $reservation = $this->reservations()->book($user->id, $sessionId, $seats, CurrencyContext::current()->code);
-        } catch (ReservationException $exception) {
-            throw $this->toApiException($exception);
-        }
+        // waluta cen z ciasteczka; kurs i kwotę zapisuje repozytorium w tej samej transakcji co rezerwację
+        $reservation = $this->changeReservation(
+            fn (): Reservation => $this->reservations()->book($user->id, $sessionId, $seats, CurrencyContext::current()->code)
+        );
 
         $this->json([
             'reservation' => $this->presentReservation($reservation),
@@ -92,11 +90,8 @@ final class ReservationApiController extends AppController
         $user = $this->requireUser();
         $this->requireValidCsrfHeader();
 
-        try {
-            $reservation = $this->reservations()->cancel($this->idFromPath($id), $user->id);
-        } catch (ReservationException $exception) {
-            throw $this->toApiException($exception);
-        }
+        $reservationId = $this->idFromPath($id);
+        $reservation = $this->changeReservation(fn (): Reservation => $this->reservations()->cancel($reservationId, $user->id));
 
         $this->json([
             'reservation' => $this->presentReservation($reservation),
@@ -104,9 +99,14 @@ final class ReservationApiController extends AppController
         ]);
     }
 
-    private function toApiException(ReservationException $exception): ApiException
+    /** Wykonuje zmianę rezerwacji; powód odmowy z repozytorium staje się odpowiedzią API z właściwym kodem HTTP. */
+    private function changeReservation(callable $change): Reservation
     {
-        return new ApiException(self::STATUS_BY_REASON[$exception->reason()] ?? 409, $exception->reason());
+        try {
+            return $change();
+        } catch (ReservationException $exception) {
+            throw new ApiException(self::STATUS_BY_REASON[$exception->reason()] ?? 409, $exception->reason());
+        }
     }
 
     /** Termin po zmianie, z aktualną liczbą wolnych miejsc (czytaną z widoku już po zapisie). */

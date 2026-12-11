@@ -22,6 +22,8 @@ use PDO;
  */
 final class PostgresReservationRepository implements ReservationRepositoryInterface
 {
+    use RunsInTransaction;
+
     /** Odczyt rezerwacji razem z symbolem waluty (JOIN currencies); kurs i cena pochodzą z migawki w wierszu rezerwacji. */
     private const SELECT = 'SELECT r.id, r.user_id, r.session_id, r.seats, r.status, r.created_at,
             r.price_per_person_pln, r.rate_per_pln, r.total_amount, r.currency_code, c.symbol AS currency_symbol
@@ -34,25 +36,14 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
 
     public function book(int $userId, int $sessionId, int $seats, string $currencyCode = Currency::BASE_CODE): Reservation
     {
-        $this->database->beginTransaction();
-
-        try {
-            $reservation = $this->bookInTransaction($userId, $sessionId, $seats, $currencyCode);
-            $this->database->commit();
-
-            return $reservation;
-        } catch (\Throwable $exception) {
-            $this->database->rollBack();
-
-            throw $exception;
-        }
+        return $this->inTransaction(
+            fn (): Reservation => $this->bookInTransaction($userId, $sessionId, $seats, $currencyCode)
+        );
     }
 
     public function cancel(int $reservationId, int $userId): Reservation
     {
-        $this->database->beginTransaction();
-
-        try {
+        return $this->inTransaction(function () use ($reservationId, $userId): Reservation {
             $statement = $this->database->prepare(
                 "UPDATE reservations SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id AND user_id = :user AND status = 'confirmed'
@@ -65,15 +56,8 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
                 throw new ReservationException('reservation_not_found');
             }
 
-            $reservation = $this->fetch((int) $row['id']);
-            $this->database->commit();
-
-            return $reservation;
-        } catch (\Throwable $exception) {
-            $this->database->rollBack();
-
-            throw $exception;
-        }
+            return $this->fetch((int) $row['id']);
+        });
     }
 
     public function findConfirmedByUser(int $userId): array

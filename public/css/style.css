@@ -377,6 +377,22 @@ nav a[aria-current="page"] {
   text-transform: uppercase;
 }
 
+/* wspólna powierzchnia kart: tło, obwódka i zaokrąglenie (cień mają wszystkie poza .cta-box) */
+.stat-card,
+.auth-card,
+.card,
+.cta-box {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.stat-card,
+.auth-card,
+.card {
+  box-shadow: var(--shadow-ambient);
+}
+
 /* Karta statystyk: wartość (Playfair) nad etykietą */
 .stat-card {
   display: flex;
@@ -384,10 +400,6 @@ nav a[aria-current="page"] {
   justify-content: flex-end;
   padding: var(--space-md) var(--space-lg);
   color: var(--color-text);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-ambient);
 }
 
 .stat-card dt {
@@ -429,10 +441,6 @@ nav a[aria-current="page"] {
 .auth-card {
   width: min(100%, 30rem);
   padding: var(--space-lg);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-ambient);
 }
 
 .auth-card h1 {
@@ -810,15 +818,20 @@ nav :is(a, .link-button) {
   font-size: 0.8125rem;
 }
 
-/* znaczniki „To Ty” i „Zablokowane” przy nazwie: kapsuły jak odznaka nagrody */
-.user-tag {
-  padding: 0 var(--space-sm);
+/* kapsuły: znaczniki konta i odznaka nagrody mają ten sam wygląd tekstu i obwódki */
+.user-tag,
+.card-badge {
   border: 1px solid var(--color-gold-trim);
   border-radius: 9999px;
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+/* znaczniki „To Ty” i „Zablokowane” przy nazwie: kapsuły jak odznaka nagrody */
+.user-tag {
+  padding: 0 var(--space-sm);
 }
 
 .user-tag--blocked {
@@ -916,10 +929,6 @@ select:disabled {
   gap: var(--space-sm);
   height: 100%;
   padding: var(--space-lg);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-ambient);
 }
 
 .card :is(h2, h3) {
@@ -936,12 +945,6 @@ select:disabled {
 .card-badge {
   align-self: flex-start;
   padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--color-gold-trim);
-  border-radius: 9999px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .card-meta {
@@ -1461,9 +1464,6 @@ select:disabled {
 .cta-box {
   margin-top: var(--space-xl);
   padding: var(--space-lg);
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
 }
 
 .cta-box p {
