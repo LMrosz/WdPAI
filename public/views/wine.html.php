@@ -41,6 +41,7 @@ $tasting = [
                     <small><?= $t('wines.price_label') ?></small>
                     <?= $e($wine->price) ?>
                 </p>
+                <?php require __DIR__ . '/partials/currency-note.html.php'; ?>
             </div>
             <?php if ($wine->imageUrl() !== null): ?>
                 <div class="wine-stage wine-stage--photo">

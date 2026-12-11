@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Service;
 
+use App\Model\Currency;
 use App\Service\Formatter;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ContentFactory;
@@ -26,6 +27,43 @@ final class FormatterTest extends TestCase
         $this->assertSame('PLN 165', Formatter::price('165.00', $en));
         $this->assertSame('PLN 72.50', Formatter::price('72.50', $en));
         $this->assertSame('PLN 1,250', Formatter::price('1250.00', $en));
+    }
+
+    public function testPriceIsConvertedToTheGivenCurrency(): void
+    {
+        $eur = new Currency('EUR', '€', '0.235294');
+        $usd = new Currency('USD', '$', '0.274725');
+
+        // 165 zł * 0,235294 = 38,82 €; euro i dolar stoją po liczbie w polskim wzorze, przed liczbą w angielskim
+        $this->assertSame('38,82 €', Formatter::price('165.00', ContentFactory::for('pl'), $eur));
+        $this->assertSame('€38.82', Formatter::price('165.00', ContentFactory::for('en'), $eur));
+        $this->assertSame('45,33 $', Formatter::price('165.00', ContentFactory::for('pl'), $usd));
+        $this->assertSame('$45.33', Formatter::price('165.00', ContentFactory::for('en'), $usd));
+    }
+
+    public function testPriceInBaseCurrencyIsNotConverted(): void
+    {
+        $this->assertSame('165 zł', Formatter::price('165.00', ContentFactory::for('pl'), Currency::base()));
+        $this->assertSame('PLN 72.50', Formatter::price('72.50', ContentFactory::for('en'), Currency::base()));
+    }
+
+    public function testMoneyKeepsAmountAlreadyInCurrencyAndAddsCentsOnlyWhenNeeded(): void
+    {
+        $eur = new Currency('EUR', '€', '0.235294');
+        $pl = ContentFactory::for('pl');
+
+        $this->assertSame('42,35 €', Formatter::money('42.35', $eur, $pl));
+        $this->assertSame('40 €', Formatter::money('40.00', $eur, $pl));
+        $this->assertSame('1 234,50 €', Formatter::money('1234.50', $eur, $pl));
+        $this->assertSame('€1,234.50', Formatter::money('1234.50', $eur, ContentFactory::for('en')));
+    }
+
+    public function testCurrencyWithoutOwnPatternUsesDefaultLayout(): void
+    {
+        $chf = new Currency('CHF', 'CHF', '0.21');
+
+        $this->assertSame('35,70 CHF', Formatter::price('170.00', ContentFactory::for('pl'), $chf));
+        $this->assertSame('CHF35.70', Formatter::price('170.00', ContentFactory::for('en'), $chf));
     }
 
     public function testNumberFollowsDecimalSeparatorOfLanguage(): void

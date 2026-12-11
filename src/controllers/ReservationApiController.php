@@ -13,6 +13,8 @@ use App\Repository\PostgresReservationRepository;
 use App\Repository\PostgresTastingRepository;
 use App\Repository\ReservationRepositoryInterface;
 use App\Repository\TastingRepositoryInterface;
+use App\Service\CurrencyContext;
+use App\Service\Formatter;
 use App\Service\Session;
 use PDO;
 
@@ -72,7 +74,8 @@ final class ReservationApiController extends AppController
         }
 
         try {
-            $reservation = $this->reservations()->book($user->id, $sessionId, $seats);
+            // waluta cen z ciasteczka; kurs i kwotę zapisuje repozytorium w tej samej transakcji co rezerwację
+            $reservation = $this->reservations()->book($user->id, $sessionId, $seats, CurrencyContext::current()->code);
         } catch (ReservationException $exception) {
             throw $this->toApiException($exception);
         }
@@ -127,7 +130,11 @@ final class ReservationApiController extends AppController
             'seatsTotal' => $session->seatsTotal,
             'seatsFree' => $session->seatsFree(),
             'maxSeats' => $session->maxSeats,
-            'myReservation' => $mine === null ? null : ['id' => $mine->id, 'seats' => $mine->seats],
+            'myReservation' => $mine === null ? null : [
+                'id' => $mine->id,
+                'seats' => $mine->seats,
+                'total' => Formatter::money($mine->totalAmount, $mine->currency),
+            ],
         ];
     }
 
@@ -139,6 +146,9 @@ final class ReservationApiController extends AppController
             'sessionId' => $reservation->sessionId,
             'seats' => $reservation->seats,
             'status' => $reservation->status,
+            // kwota w walucie i po kursie z chwili rezerwacji, nie z aktualnego wyboru waluty
+            'total' => Formatter::money($reservation->totalAmount, $reservation->currency),
+            'currency' => $reservation->currency->code,
         ];
     }
 

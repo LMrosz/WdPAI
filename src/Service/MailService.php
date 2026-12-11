@@ -112,6 +112,8 @@ final class MailService
             'tasting' => $reminder->session->tastingName,
             'date' => $reminder->session->startsAtLabel($this->content),
             'seats' => $reminder->seats,
+            // kwota w walucie z chwili rezerwacji, zapisana według języka wiadomości
+            'total' => Formatter::money($reminder->totalAmount, $reminder->currency, $this->content),
         ];
         $link = $this->link('/tastings');
 

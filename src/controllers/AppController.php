@@ -12,6 +12,8 @@ use App\Model\Role;
 use App\Model\User;
 use App\Repository\PostgresUserRepository;
 use App\Repository\UserRepositoryInterface;
+use App\Service\CurrencyContext;
+use App\Service\Formatter;
 use App\Service\Locale;
 use App\Service\Session;
 use App\Service\SiteContent;
@@ -45,6 +47,10 @@ abstract class AppController
             'csrf' => fn (): string => $this->csrfToken(),
             'authUser' => Session::user(),
             'locale' => Locale::current(),
+            // waluta cen i waluty do wyboru w nagłówku (przy awarii bazy tylko złoty)
+            'currency' => CurrencyContext::current(),
+            'currencies' => CurrencyContext::available(),
+            'currencyNote' => $this->currencyNote($content),
             // adres bieżącej strony: po zmianie języka wracamy właśnie na niego
             'currentPath' => Locale::safeReturnPath($_SERVER['REQUEST_URI'] ?? '/'),
             'canManageUsers' => $this->can(Permission::ManageUsers),
@@ -68,6 +74,21 @@ abstract class AppController
         $flash = is_string($flashKey) ? $content->text($flashKey) : null;
 
         require $viewsPath . 'layout.html.php';
+    }
+
+    /** Objaśnienie przeliczenia cen pod listami (puste dla złotego, w którym ceny są zapisane w bazie). */
+    private function currencyNote(SiteContent $content): string
+    {
+        $currency = CurrencyContext::current();
+
+        if ($currency->isBase()) {
+            return '';
+        }
+
+        return $content->text('currency.note', [
+            'code' => $currency->code,
+            'rate' => Formatter::number($currency->plnPerUnit(), 2, $content),
+        ]);
     }
 
     /** Teksty i dane marki winnicy w języku bieżącego żądania (config/content.php + config/content.<język>.php). */

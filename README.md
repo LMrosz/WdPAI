@@ -14,7 +14,12 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Degustacje, angielski, motyw jasny (cała strona) | ![Degustacje po angielsku](docs/screenshots/tastings-en-light.png) |
 | Logowanie, polski | ![Logowanie](docs/screenshots/login-pl-light.png) |
 | Panel użytkowników, angielski, motyw ciemny | ![Panel użytkowników](docs/screenshots/admin-users-en-dark.png) |
+| Katalog win, angielski, ceny w euro (z objaśnieniem kursu) | ![Katalog win w euro](docs/screenshots/wines-en-eur-light.png) |
 | Strona główna na telefonie (375 px) | ![Strona główna na telefonie](docs/screenshots/home-pl-mobile.png) |
+| Katalog win na telefonie (375 px) | ![Katalog win na telefonie](docs/screenshots/wines-pl-mobile.png) |
+| Strona wina na telefonie, motyw ciemny (375 px) | ![Strona wina na telefonie](docs/screenshots/wine-detail-pl-mobile.png) |
+| Degustacje na telefonie, angielski (375 px) | ![Degustacje na telefonie](docs/screenshots/tastings-en-mobile.png) |
+| Logowanie na telefonie, motyw ciemny (375 px) | ![Logowanie na telefonie](docs/screenshots/login-pl-mobile.png) |
 
 ## Funkcje
 
@@ -31,13 +36,14 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Zarządzanie winami (`/wines/new`, `/wines/{id}/edit`) | Formularze dodawania i edycji z walidacją, usuwanie z potwierdzeniem; piwniczy, administrator i właściciel dodają i edytują, a usuwają administrator i właściciel | gotowe |
 | Panel użytkowników (`/admin/users`) | Lista kont pobierana przez Fetch API (`GET /api/users`), blokowanie i odblokowywanie (`PATCH`), usuwanie (`DELETE`) oraz, dla właściciela, nadawanie roli administratora; stany wczytywania, pustej listy i błędów | gotowe (Lab 11) |
 | Teksty serwisu | Wszystkie napisy i nazwa marki w katalogach `config/content.php` (polski) i `config/content.en.php` (angielski) | gotowe |
+| Ceny w kilku walutach (Lab 14) | Przełącznik PLN / EUR / USD w nagłówku (`/currency/{code}`), ceny win i degustacji przeliczane z PLN po kursie z tabeli `currencies`; rezerwacja zapisuje cenę, walutę, kurs i łączną kwotę z chwili rezerwacji (widać je w panelu rezerwacji i w mailu z przypomnieniem) | gotowe (Lab 14) |
 | Dwa języki (Lab 14) | Przełącznik PL/EN w nagłówku (`/language/{code}`), wybór zapamiętany w ciasteczku i w koncie; tłumaczone są teksty widoków, komunikaty walidacji, błędy API, e-maile (przypomnienia z CRON w języku konta), nazwy i opisy win oraz degustacji z bazy, daty, ceny i liczby; test pilnuje, żeby żaden klucz nie zniknął z angielskiego | gotowe (Lab 14) |
 | Motyw jasny/ciemny | Przełącznik w nagłówku: tryb systemowy, jasny lub ciemny, wybór zapamiętany w przeglądarce | gotowe |
 | Dostępność (WCAG) | Pełny audyt WCAG 2.2 AA (axe-core i Lighthouse, oba motywy i języki, ręczne sprawdzenie klawiatury i ekranu telefonu), raport w sekcji „Audyt WCAG (Lab 14)” | gotowe (Lab 14) |
 | Testy jednostkowe (Lab 14) | PHPUnit: walidator, adres e-mail, role i uprawnienia, limit prób logowania, formatowanie, język i spójność tłumaczeń; polecenie w sekcji „Testy jednostkowe” | gotowe (Lab 14) |
 | Eksport bazy (Lab 14) | Pełny plik `database/export/vinokeep-export.sql` (schemat i dane demonstracyjne), sprawdzony importem do pustej bazy | gotowe (Lab 14) |
 | Wdrożenie na serwer | Publiczny adres aplikacji | planowane, jeszcze niewykonane |
-| Baza PostgreSQL | Schemat z 10 tabelami (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
+| Baza PostgreSQL | Schemat z 11 tabelami (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia, waluty), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
 | Role użytkowników | `GUEST`, `CELLAR_MASTER`, `ADMIN` (może być ich wielu) i `WINERY_OWNER` (jeden, wymuszone indeksem w bazie) z uprawnieniami sprawdzanymi po stronie serwera (401 bez logowania, 403 przy niewłaściwej roli) | gotowe |
 | Bezpieczeństwo (Lab 12) | HTTPS z przekierowaniem z HTTP, limit prób logowania (429 i `Retry-After`), dziennik nieudanych logowań bez haseł, singleton repozytorium użytkowników, błędy tylko w logu serwera; tabela dowodów dla wszystkich punktów A1–E5 w sekcji „Bezpieczeństwo (Lab 12)” | gotowe (Lab 12) |
 | Rezerwacje degustacji | Zalogowany użytkownik rezerwuje i anuluje miejsca na `/tastings` bez przeładowania strony (`POST /api/reservations`, `DELETE /api/reservations/{id}`); liczbę wolnych miejsc zwraca widok bazy, a zapis działa w transakcji z blokadą terminu, więc nie da się sprzedać więcej miejsc, niż jest | gotowe (Lab 8 i 11) |
@@ -116,10 +122,11 @@ docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoi
 
 Po pobraniu kodu z Lab 13 uruchom `docker compose up --build -d`: obraz nginx ma nowe limity wysyłania plików, kontener `php` instaluje PHPMailera poleceniem `composer install`, a nowy kontener `cron` zaczyna wykonywać harmonogram.
 
-Lab 14 dopisuje migrację `09` (tłumaczenia win i degustacji oraz kolumna `users.locale`). **Bez niej katalog win, degustacje i rejestracja nie działają**, bo zapytania czytają nowe tabele i kolumnę. Skrypt można uruchomić ponownie bez szkody:
+Lab 14 dopisuje migracje `09` (tłumaczenia win i degustacji oraz kolumna `users.locale`) i `10` (waluty cen oraz migawka ceny w rezerwacjach). **Bez nich katalog win, degustacje, rejestracja i rezerwacje nie działają**, bo zapytania czytają nowe tabele i kolumny. Skrypty można uruchomić ponownie bez szkody:
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/09-translations.sql
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/10-currencies.sql
 ```
 
 ## Baza danych (PostgreSQL)
@@ -139,6 +146,7 @@ erDiagram
     wines ||--o{ wine_pairings : "pasuje do potraw"
     wines ||--o{ wine_translations : "ma tłumaczenia"
     tastings ||--o{ tasting_translations : "ma tłumaczenia"
+    currencies ||--o{ reservations : "waluta rezerwacji"
 
     roles {
         smallint id PK
@@ -219,8 +227,18 @@ erDiagram
         bigint session_id FK
         smallint seats
         varchar status
+        numeric price_per_person_pln
+        char currency_code FK
+        numeric rate_per_pln
+        numeric total_amount
         timestamptz created_at
         timestamptz updated_at
+    }
+    currencies {
+        char code PK
+        varchar symbol
+        numeric rate_per_pln
+        smallint sort_order
     }
 ```
 
@@ -235,7 +253,8 @@ erDiagram
 | `tastings` | Rodzaje degustacji z oferty | unikalna nazwa, czas, liczba osób i cena dodatnie |
 | `tasting_wines` | Wina podawane na degustacji (relacja M:N) | klucz główny złożony z obu kluczy obcych |
 | `tasting_sessions` | Terminy degustacji z liczbą miejsc | jeden termin na degustację i godzinę |
-| `reservations` | Rezerwacje gości na terminy | 1–12 miejsc, status `confirmed` lub `cancelled`, jedna rezerwacja użytkownika na termin |
+| `reservations` | Rezerwacje gości na terminy; od Lab 14 z migawką ceny: cena za osobę w PLN, waluta, kurs i `total_amount` (kolumna generowana: miejsca × cena × kurs, zaokrąglone do 2 miejsc) | 1–12 miejsc, status `confirmed` lub `cancelled`, jedna rezerwacja użytkownika na termin, waluta z tabeli `currencies` (`RESTRICT`), kurs dodatni |
+| `currencies` | Słownik walut cen (Lab 14): kod ISO, symbol i kurs względem PLN (ile jednostek waluty przypada na 1 zł), kolejność w przełączniku | kod trzy wielkie litery, kurs dodatni, złoty zawsze 1; kursy wpisuje się ręcznie (`UPDATE currencies SET rate_per_pln = … WHERE code = 'EUR'`) |
 
 Aplikacja czyta `wines`, `wine_pairings`, `tastings`, `tasting_wines` i `tasting_sessions`, a `users` i `roles` ma w repozytorium użytkowników. `reservations` zapisuje transakcja rezerwacji (patrz „Rezerwacje degustacji”), a wolne miejsca w terminach liczy widok `tasting_session_availability`. Każdy klucz obcy ma jawną akcję `ON DELETE` i `ON UPDATE`: potrawy i powiązania degustacji znikają razem z rodzicem (`CASCADE`), a rola i termin z rezerwacjami nie mogą zostać usunięte (`RESTRICT`). Limit miejsc w terminie nie da się zapisać w `CHECK` (zależy od innych wierszy), więc pilnuje go transakcja w aplikacji z blokadą wiersza terminu.
 
@@ -254,6 +273,7 @@ Indeksy poza kluczami głównymi i ograniczeniami `UNIQUE` (PostgreSQL nie tworz
 | `database/07-wine-photos.sql` | Lab 13: kolumna `wines.image_path` (ścieżka zdjęcia względem `public/`, `NULL` = brak zdjęcia) z ograniczeniem CHECK dopuszczającym tylko ścieżki w kształcie `uploads/wines/<32 znaki hex>.jpg|png`; można go uruchomić ponownie bez szkody |
 | `database/08-reservation-reminders.sql` | Lab 13: kolumna `reservations.reminder_sent_at` (kiedy przejęto rezerwację do przypomnienia) i częściowy indeks rezerwacji czekających na przypomnienie; można go uruchomić ponownie bez szkody |
 | `database/09-translations.sql` | Lab 14: kolumna `users.locale` (język konta), tabele `wine_translations` i `tasting_translations` oraz angielskie wersje 10 win i 3 degustacji demonstracyjnych; można go uruchomić ponownie bez szkody |
+| `database/10-currencies.sql` | Lab 14 (funkcja dodatkowa): tabela `currencies` (PLN, EUR, USD z kursami demonstracyjnymi) oraz migawka ceny w `reservations` (`price_per_person_pln`, `currency_code`, `rate_per_pln`, generowane `total_amount`); istniejące rezerwacje dostają cenę z degustacji, walutę PLN i kurs 1; można go uruchomić ponownie bez szkody |
 
 Katalog `database/` jest zamontowany w kontenerze `db` jako `/docker-entrypoint-initdb.d`. PostgreSQL wykonuje te pliki **tylko raz, przy pierwszym starcie z pustym wolumenem** `pg-data`, w kolejności nazw. Jeśli wolumen już istnieje (baza była uruchomiona wcześniej), załaduj schemat ręcznie. Ścieżki wskazują plik wewnątrz kontenera, więc polecenia działają w każdej powłoce:
 
@@ -406,7 +426,7 @@ my-app/
 │   ├── Routing.php          # router
 │   ├── Exception/           # HttpException i wyjątki 400, 401, 403, 404, ApiException (błędy JSON) oraz wyjątki domenowe (zajęty e-mail, duplikat wina, zablokowane konto, ReservationException)
 │   ├── Dto/WineData.php     # DTO z danymi wina do zapisu
-│   ├── Model/               # encje (Wine, User, Tasting, TastingSession), Value Object Email, enum Role i Permission, TastedWine
+│   ├── Model/               # encje (Wine, User, Tasting, TastingSession, Reservation, Currency), Value Object Email, enum Role i Permission, TastedWine
 │   ├── Repository/          # interfejsy i implementacje dla PostgreSQL (wina, użytkownicy, degustacje) 
 │   ├── Service/
 │   │   ├── AuthService.php  # rejestracja i weryfikacja hasła
@@ -414,6 +434,7 @@ my-app/
 │   │   ├── MailConfig.php   # ustawienia SMTP z config/mail.php
 │   │   ├── MailService.php  # wysyłka e-maili przez PHPMailer (powitanie, przypomnienie o degustacji)
 │   │   ├── Formatter.php    # ceny, liczby, czas trwania i daty według języka („165 zł”, „PLN 165”)
+│   │   ├── CurrencyContext.php # waluta cen żądania (ciasteczko `currency`), lista walut do wyboru, awaria bazy zostawia złotego
 │   │   ├── Locale.php       # język żądania (ciasteczko `lang`), bezpieczna ścieżka powrotu po zmianie języka
 │   │   ├── Session.php      # konfiguracja i uruchomienie sesji, logowanie i niszczenie sesji
 │   │   ├── SiteContent.php  # odczyt tekstów z katalogów config/content*.php (polski + nałożone tłumaczenie)
@@ -451,6 +472,7 @@ Wygląd obu motywów opisują zmienne CSS w `public/css/style.css`: motyw jasny 
 | GET | `/wines/{id}/edit` | Formularz edycji wina (`CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`) |
 | POST | `/wines/{id}/edit` | Zapis zmian w winie |
 | POST | `/wines/{id}/delete` | Usunięcie wina (`ADMIN`, `WINERY_OWNER`) |
+| GET | `/currency/{code}` | Zmiana waluty cen (`PLN`, `EUR`, `USD`, wielkość liter bez znaczenia): zapisuje ciasteczko `currency` i przekierowuje (303) na adres z `?return=`, o ile jest lokalny; nieznany kod daje 404 |
 | GET | `/language/{code}` | Zmiana języka (`pl` albo `en`): zapisuje ciasteczko `lang` i przekierowuje (303) na adres z `?return=`, o ile jest lokalny; nieznany kod daje 404 |
 | GET | `/tastings` | Degustacje |
 | GET | `/about` | O winnicy |
@@ -699,7 +721,7 @@ Pliki z `uploads/` serwuje wyłącznie nginx jako statyczne (`location ^~ /uploa
 **Jak przetestować.** Wygodnie jest wywołać skrypt ręcznie, zamiast czekać do pełnej godziny. Najpierw dodaj degustację zaczynającą się za 3 godziny wraz z rezerwacją konta demonstracyjnego:
 
 ```bash
-docker compose exec db psql -U app -d app -c "WITH s AS (INSERT INTO tasting_sessions (tasting_id, starts_at, seats_total) SELECT id, now() + interval '3 hours', 10 FROM tastings ORDER BY id LIMIT 1 RETURNING id) INSERT INTO reservations (user_id, session_id, seats) SELECT u.id, s.id, 2 FROM users u, s WHERE u.email = 'gosc@corvo-bianco.example'"
+docker compose exec db psql -U app -d app -c "WITH s AS (INSERT INTO tasting_sessions (tasting_id, starts_at, seats_total) SELECT id, now() + interval '3 hours', 10 FROM tastings ORDER BY id LIMIT 1 RETURNING id) INSERT INTO reservations (user_id, session_id, seats, price_per_person_pln) SELECT u.id, s.id, 2, (SELECT price_per_person FROM tastings ORDER BY id LIMIT 1) FROM users u, s WHERE u.email = 'gosc@corvo-bianco.example'"
 docker compose exec php php bin/send-tasting-reminders.php --dry-run   # due=1 sent=0
 docker compose exec php php bin/send-tasting-reminders.php             # due=1 sent=1, wiadomość w Mailpit
 docker compose exec php php bin/send-tasting-reminders.php             # due=0 sent=0: powtórzenie niczego nie wysyła
@@ -724,10 +746,20 @@ Interfejs jest dostępny po polsku (język domyślny) i angielsku. Teksty nie s�
 - **Wybór języka.** Przełącznik w nagłówku prowadzi do `GET /language/{code}?return=/ścieżka`. Kontroler (`LanguageController`) zapisuje wybór w ciasteczku `lang` (rok, `HttpOnly`, `SameSite=Lax`, `Secure` przy HTTPS) i przekierowuje z powrotem. Ścieżka powrotu musi być adresem lokalnym (`Locale::safeReturnPath()`: jeden `/` na początku, bez `//`, `\` i znaków sterujących), inaczej trafiamy na stronę główną, więc nie da się przekierować użytkownika na obcą stronę. Nieznany kod języka to 404, a nieznana wartość w ciasteczku jest ignorowana (język polski).
 - **Katalog tekstów.** `SiteContent::forLocale()` wczytuje polski katalog i nakłada na niego tłumaczenie (`SiteContent::merge()`): klucze z tablicami nazwanymi łączą się rekurencyjnie, a listy (np. statystyki, kroki) są podmieniane w całości. Brakujący klucz zostaje po polsku, a nie jako goły klucz. Test `TranslationsTest` pilnuje, żeby angielski miał każdy klucz polskiego, nie miał obcych kluczy i zachował te same znaczniki `{…}`.
 - **Co się tłumaczy.** Wszystkie teksty widoków i nagłówka, etykiety i podpowiedzi formularzy, komunikaty walidacji (serwer i JavaScript: layout przekazuje je w bloku `#js-messages`), komunikaty błędów HTML i JSON (`errors.*`, `api_errors.*`), komunikaty po przekierowaniu, wiadomości e-mail oraz atrybut `lang` strony. Tłumaczone są także dane z bazy: nazwy, opisy, notatki degustacyjne i potrawy win oraz nazwy, plakietki i opisy degustacji (patrz niżej). Strona 413 serwowana przez nginx jest statyczna, więc pokazuje oba języki.
-- **Formaty zależne od języka.** `App\Service\Formatter` bierze wzorce z sekcji `format` katalogu: data i godzina („5 grudnia 2026, 14:00” albo „December 5, 2026, 14:00”), kwota („165 zł” albo „PLN 165”), separator dziesiętny („13,5%” albo „13.5%”) i czas trwania z odmianą („1,5 godziny”, „2 godziny”, „5 godzin” albo „1.5 hours”).
+- **Formaty zależne od języka.** `App\Service\Formatter` bierze wzorce z sekcji `format` katalogu: data i godzina („5 grudnia 2026, 14:00” albo „December 5, 2026, 14:00”), kwota („165 zł”, „38,82 €” albo „PLN 165”, „€38.82”), separator dziesiętny („13,5%” albo „13.5%”) i czas trwania z odmianą („1,5 godziny”, „2 godziny”, „5 godzin” albo „1.5 hours”).
 - **Treści z bazy.** Wiersze `wines` i `tastings` są wersją podstawową (polską), a tłumaczenia leżą w tabelach `wine_translations` i `tasting_translations` (klucz: id + kod języka; skrypt `database/09-translations.sql` zawiera wersję angielską wszystkich win i degustacji demonstracyjnych). Repozytoria łączą je `LEFT JOIN` i biorą tłumaczenie pole po polu (`COALESCE`), więc brakujące pole, a nawet cały brakujący język, zostawia tekst polski i strona nigdy nie pokazuje pustego miejsca. Potrawy wina w języku obcym są w kolumnie tablicowej `wine_translations.pairings`. Formularz dodawania i edycji wina zapisuje wersję podstawową (polską); tłumaczenie dopisuje się w tabeli `wine_translations`, a wino bez tłumaczenia jest w wersji angielskiej wyświetlane po polsku.
 - **Język konta i przypomnienia z CRON.** Konto zapamiętuje język w kolumnie `users.locale`: ustawia ją rejestracja (język, w którym była wyświetlana strona) oraz przełącznik języka u zalogowanego użytkownika. Zadanie CRON nie ma żądania ani ciasteczka, więc `PostgresReminderRepository` czyta `users.locale` razem z rezerwacją, tłumaczy nazwę degustacji na ten język, a `MailService::sendTastingReminder()` składa wiadomość (temat, treść, data, atrybut `lang`) w języku gościa. Nieznany kod języka w koncie wraca do polskiego.
 - **Dodanie języka.** Wystarczy plik `config/content.<kod>.php` i kod na liście `Locale::SUPPORTED`.
+
+## Ceny w kilku walutach (Lab 14, funkcja dodatkowa)
+
+Ceny win i degustacji można pokazać w złotych, euro i dolarach. W bazie zostaje jedna cena w PLN (`wines.price`, `tastings.price_per_person`), a inna waluta powstaje przy wyświetlaniu: kwota w PLN × kurs.
+
+- **Waluty i kursy.** Tabela `currencies` (`database/10-currencies.sql`) trzyma kod ISO, symbol i kurs względem PLN (ile jednostek waluty przypada na 1 zł); złoty ma zawsze kurs 1 (ograniczenie `CHECK`). Kursy są stałe i demonstracyjne (1 EUR ≈ 4,25 zł, 1 USD ≈ 3,64 zł), a zmienia się je poleceniem `UPDATE currencies SET rate_per_pln = 0.24 WHERE code = 'EUR'`. Nowa waluta to nowy wiersz w tabeli (wzór zapisu kwoty ma wtedy domyślny układ z katalogu tekstów).
+- **Wybór waluty.** Przełącznik w nagłówku prowadzi do `GET /currency/{code}?return=/ścieżka` (`CurrencyController`). Wybór trafia do ciasteczka `currency` (rok, `HttpOnly`, `SameSite=Lax`, `Secure` przy HTTPS), a ścieżka powrotu jest sprawdzana tak samo jak przy zmianie języka. Nieznany kod to 404, a nieznana wartość w ciasteczku jest ignorowana (złoty). `CurrencyContext` czyta słownik walut raz na żądanie, a gdy baza nie odpowiada, strona nadal działa w złotych (bez przełącznika).
+- **Formatowanie.** `Formatter::price()` przelicza kwotę z PLN na wybraną walutę i zaokrągla do dwóch miejsc, a `Formatter::money()` zapisuje kwotę, która już jest w danej walucie. Układ bierze z katalogu tekstów (`format.money`: wzór dla waluty albo `default`), więc po polsku jest „165 zł” i „38,82 €”, a po angielsku „PLN 165” i „€38.82”. Pod listą win, stroną wina i listą degustacji pojawia się objaśnienie kursu, gdy waluta nie jest złotym.
+- **Waluta w rezerwacji.** `POST /api/reservations` zapisuje w tej samej transakcji, która pilnuje limitu miejsc, migawkę: cenę degustacji za osobę w PLN, wybraną walutę i jej kurs z tabeli `currencies`. Kolumna `reservations.total_amount` jest generowana przez bazę (miejsca × cena × kurs, zaokrąglone do 2 miejsc), więc kwota rezerwacji nie zależy od zaokrągleń w PHP. Późniejsza zmiana kursu albo ceny nie zmienia kwoty, którą gość zobaczył przy rezerwacji. Kwota (w walucie i po kursie z chwili rezerwacji) jest w panelu „Twoja rezerwacja”, w odpowiedzi API (`reservation.total`) i w mailu z przypomnieniem z CRON, zapisana według języka konta.
+- **Granice.** Waluta zmienia tylko wyświetlanie; formularz dodawania i edycji wina nadal przyjmuje cenę w złotych, a rezerwacja nie obejmuje płatności online.
 
 ## Testy jednostkowe (Lab 14)
 
@@ -739,9 +771,11 @@ Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. 
 | `tests/Model/EmailTest.php` | normalizacja adresu, równość, odrzucanie błędnych adresów |
 | `tests/Model/RoleTest.php` | uprawnienia ról (gość, piwniczy, administrator, właściciel) |
 | `tests/Service/LoginThrottleTest.php` | limit prób logowania: brak blokady, piąty błąd, czas oczekiwania, limit na IP, wielkość liter w adresie |
-| `tests/Service/FormatterTest.php` | ceny, liczby, czas trwania (odmiana) i daty po polsku i angielsku, czas letni i zimowy |
+| `tests/Service/FormatterTest.php` | ceny (złoty, euro, dolar, waluta bez własnego wzoru), kwoty już w walucie, liczby, czas trwania (odmiana) i daty po polsku i angielsku, czas letni i zimowy |
+| `tests/Model/CurrencyTest.php` | przeliczenie z PLN po kursie, zaokrąglenie do dwóch miejsc, kurs odwrotny |
+| `tests/Service/CurrencyContextTest.php` | waluta z ciasteczka, wartości błędne wracają do złotego, wielkość liter w kodzie, awaria bazy zostawia samego złotego |
 | `tests/Service/LocaleTest.php` | wybór języka z ciasteczka, wartości błędne, bezpieczna ścieżka powrotu |
-| `tests/Service/MailServiceTest.php` | przypomnienie o degustacji w języku konta gościa (angielskim i polskim) niezależnie od języka procesu, nieznany język wraca do polskiego |
+| `tests/Service/MailServiceTest.php` | przypomnienie o degustacji w języku konta gościa (angielskim i polskim) niezależnie od języka procesu, kwota rezerwacji w jej walucie zapisana według języka wiadomości, nieznany język wraca do polskiego |
 | `tests/Service/SiteContentTest.php` | klucze z kropką, znaczniki, scalanie tłumaczenia, listy |
 | `tests/Service/TranslationsTest.php` | kompletność i spójność katalogów PL i EN |
 
@@ -806,7 +840,7 @@ createdb vinokeep
 psql -v ON_ERROR_STOP=1 -d vinokeep -f database/export/vinokeep-export.sql
 ```
 
-Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błędów), po czym uruchomiono na niej aplikację: logowanie, katalog win (10 pozycji) i terminy degustacji działają. Katalog `database/export/` jest podkatalogiem `database/`, więc kontener `db` nie wykonuje go przy pierwszym starcie (wykonuje tylko pliki `01`–`09` z głównego katalogu); eksport służy do ręcznego odtworzenia bazy. Odświeżenie eksportu: `docker compose exec db pg_dump -U app --no-owner --no-privileges --clean --if-exists --inserts app > database/export/vinokeep-export.sql`.
+Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błędów), po czym uruchomiono na niej aplikację: logowanie, katalog win (10 pozycji) i terminy degustacji działają. Katalog `database/export/` jest podkatalogiem `database/`, więc kontener `db` nie wykonuje go przy pierwszym starcie (wykonuje tylko pliki `01`–`10` z głównego katalogu); eksport służy do ręcznego odtworzenia bazy. Odświeżenie eksportu: `docker compose exec db pg_dump -U app --no-owner --no-privileges --clean --if-exists --inserts app > database/export/vinokeep-export.sql`.
 
 ## Wdrożenie na serwer (planowane)
 

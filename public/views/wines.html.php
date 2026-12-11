@@ -17,6 +17,7 @@
             <?php if ($canManageWines): ?>
                 <p><a class="button" href="/wines/new"><?= $t('wines.form.add_link') ?></a></p>
             <?php endif; ?>
+            <?php require __DIR__ . '/partials/currency-note.html.php'; ?>
         </header>
 
         <?php // pole szukania pokazuje dopiero JavaScript (public/js/modules/wine-search.js); bez niego działają same filtry ?>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repository;
 
 use App\Exception\ReservationException;
+use App\Model\Currency;
 use App\Model\Reservation;
 use PDO;
 
@@ -15,21 +16,28 @@ use PDO;
  * więc pilnuje go blokada: SELECT ... FOR UPDATE na wierszu terminu ustawia równoległe rezerwacje
  * tego samego terminu w kolejce, a każda z nich liczy zajęte miejsca dopiero po zdobyciu blokady.
  * Bez blokady dwie osoby mogłyby jednocześnie zobaczyć „zostało 2 miejsca” i obie je zająć.
+ *
+ * Rezerwacja zapisuje też migawkę ceny (database/10): cenę degustacji w PLN, wybraną walutę i jej kurs z tej samej
+ * transakcji. Kwotę w walucie rezerwacji liczy baza (reservations.total_amount), a odczyt dołącza symbol waluty.
  */
 final class PostgresReservationRepository implements ReservationRepositoryInterface
 {
-    private const COLUMNS = 'id, user_id, session_id, seats, status, created_at';
+    /** Odczyt rezerwacji razem z symbolem waluty (JOIN currencies); kurs i cena pochodzą z migawki w wierszu rezerwacji. */
+    private const SELECT = 'SELECT r.id, r.user_id, r.session_id, r.seats, r.status, r.created_at,
+            r.price_per_person_pln, r.rate_per_pln, r.total_amount, r.currency_code, c.symbol AS currency_symbol
+        FROM reservations r
+        JOIN currencies c ON c.code = r.currency_code';
 
     public function __construct(private readonly PDO $database)
     {
     }
 
-    public function book(int $userId, int $sessionId, int $seats): Reservation
+    public function book(int $userId, int $sessionId, int $seats, string $currencyCode = Currency::BASE_CODE): Reservation
     {
         $this->database->beginTransaction();
 
         try {
-            $reservation = $this->bookInTransaction($userId, $sessionId, $seats);
+            $reservation = $this->bookInTransaction($userId, $sessionId, $seats, $currencyCode);
             $this->database->commit();
 
             return $reservation;
@@ -48,7 +56,7 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
             $statement = $this->database->prepare(
                 "UPDATE reservations SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
                  WHERE id = :id AND user_id = :user AND status = 'confirmed'
-                 RETURNING " . self::COLUMNS
+                 RETURNING id"
             );
             $statement->execute(['id' => $reservationId, 'user' => $userId]);
             $row = $statement->fetch();
@@ -57,9 +65,10 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
                 throw new ReservationException('reservation_not_found');
             }
 
+            $reservation = $this->fetch((int) $row['id']);
             $this->database->commit();
 
-            return $this->mapRow($row);
+            return $reservation;
         } catch (\Throwable $exception) {
             $this->database->rollBack();
 
@@ -70,8 +79,7 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
     public function findConfirmedByUser(int $userId): array
     {
         $statement = $this->database->prepare(
-            "SELECT r.id, r.user_id, r.session_id, r.seats, r.status, r.created_at
-             FROM reservations r
+            self::SELECT . "
              JOIN tasting_sessions s ON s.id = r.session_id
              WHERE r.user_id = :user AND r.status = 'confirmed' AND s.starts_at >= CURRENT_TIMESTAMP"
         );
@@ -88,11 +96,12 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
     }
 
     /** Kroki rezerwacji; wywoływane wewnątrz transakcji z book(). */
-    private function bookInTransaction(int $userId, int $sessionId, int $seats): Reservation
+    private function bookInTransaction(int $userId, int $sessionId, int $seats, string $currencyCode): Reservation
     {
         // blokada wiersza terminu: kolejne rezerwacje tego terminu czekają tu na zakończenie tej
         $statement = $this->database->prepare(
-            'SELECT s.seats_total, s.starts_at > CURRENT_TIMESTAMP AS is_upcoming, LEAST(t.max_group_size, 12) AS max_seats
+            'SELECT s.seats_total, s.starts_at > CURRENT_TIMESTAMP AS is_upcoming, LEAST(t.max_group_size, 12) AS max_seats,
+                    t.price_per_person
              FROM tasting_sessions s
              JOIN tastings t ON t.id = s.tasting_id
              WHERE s.id = :session
@@ -132,23 +141,62 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
             throw new ReservationException('not_enough_seats');
         }
 
+        // migawka kursu z tej samej transakcji; waluta spoza słownika oznacza złotego (kurs 1)
+        $currency = $this->currency($currencyCode);
+
         if ($existing !== false) {
             // użytkownik anulował wcześniej tę rezerwację, a UNIQUE (user_id, session_id) pozwala na jeden wiersz;
             // to nowa rezerwacja, więc przypomnienie o terminie ma znów być wysłane (reminder_sent_at = NULL)
             $statement = $this->database->prepare(
                 "UPDATE reservations SET seats = :seats, status = 'confirmed', created_at = CURRENT_TIMESTAMP,
-                        updated_at = CURRENT_TIMESTAMP, reminder_sent_at = NULL
+                        updated_at = CURRENT_TIMESTAMP, reminder_sent_at = NULL,
+                        price_per_person_pln = :price, currency_code = :currency, rate_per_pln = :rate
                  WHERE id = :id
-                 RETURNING " . self::COLUMNS
+                 RETURNING id"
             );
-            $statement->execute(['seats' => $seats, 'id' => $existing['id']]);
+            $statement->execute([
+                'seats' => $seats,
+                'price' => $session['price_per_person'],
+                'currency' => $currency->code,
+                'rate' => $currency->ratePerPln,
+                'id' => $existing['id'],
+            ]);
         } else {
             $statement = $this->database->prepare(
-                'INSERT INTO reservations (user_id, session_id, seats) VALUES (:user, :session, :seats)
-                 RETURNING ' . self::COLUMNS
+                'INSERT INTO reservations (user_id, session_id, seats, price_per_person_pln, currency_code, rate_per_pln)
+                 VALUES (:user, :session, :seats, :price, :currency, :rate)
+                 RETURNING id'
             );
-            $statement->execute(['user' => $userId, 'session' => $sessionId, 'seats' => $seats]);
+            $statement->execute([
+                'user' => $userId,
+                'session' => $sessionId,
+                'seats' => $seats,
+                'price' => $session['price_per_person'],
+                'currency' => $currency->code,
+                'rate' => $currency->ratePerPln,
+            ]);
         }
+
+        return $this->fetch((int) $statement->fetchColumn());
+    }
+
+    /** Waluta ze słownika (kurs aktualny w tej transakcji) albo złoty, gdy kodu nie ma w tabeli currencies. */
+    private function currency(string $code): Currency
+    {
+        $statement = $this->database->prepare('SELECT code, symbol, rate_per_pln FROM currencies WHERE code = :code');
+        $statement->execute(['code' => strtoupper($code)]);
+        $row = $statement->fetch();
+
+        return $row === false
+            ? Currency::base()
+            : new Currency((string) $row['code'], (string) $row['symbol'], (string) $row['rate_per_pln']);
+    }
+
+    /** Rezerwacja po id (z kwotą policzoną przez bazę); wywoływane wewnątrz transakcji po zapisie. */
+    private function fetch(int $id): Reservation
+    {
+        $statement = $this->database->prepare(self::SELECT . ' WHERE r.id = :id');
+        $statement->execute(['id' => $id]);
 
         return $this->mapRow($statement->fetch());
     }
@@ -163,6 +211,9 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
             seats: (int) $row['seats'],
             status: (string) $row['status'],
             createdAt: new \DateTimeImmutable((string) $row['created_at']),
+            currency: new Currency((string) $row['currency_code'], (string) $row['currency_symbol'], (string) $row['rate_per_pln']),
+            pricePerPersonPln: (string) $row['price_per_person_pln'],
+            totalAmount: (string) $row['total_amount'],
         );
     }
 }

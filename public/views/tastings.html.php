@@ -19,6 +19,7 @@
             <p class="eyebrow"><?= $t('tastings.eyebrow') ?></p>
             <h1 id="tastings-title"><?= $t('tastings.title') ?></h1>
             <p><?= $t('tastings.intro') ?></p>
+            <?php require __DIR__ . '/partials/currency-note.html.php'; ?>
         </header>
 
         <?php /* wynik rezerwacji i błędy; ukryte do czasu uruchomienia skryptu */ ?>
