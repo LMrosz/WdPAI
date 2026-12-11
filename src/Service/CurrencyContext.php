@@ -18,8 +18,6 @@ final class CurrencyContext
 {
     public const COOKIE = 'currency';
 
-    private const MAX_AGE = 31536000;
-
     private static ?CurrencyRepositoryInterface $repository = null;
 
     /** @var list<Currency>|null waluty odczytane raz na żądanie */
@@ -34,9 +32,9 @@ final class CurrencyContext
             return self::$current;
         }
 
-        $cookie = $_COOKIE[self::COOKIE] ?? null;
+        $cookie = PreferenceCookie::read(self::COOKIE);
 
-        if (!is_string($cookie) || $cookie === Currency::BASE_CODE) {
+        if ($cookie === null || $cookie === Currency::BASE_CODE) {
             return self::$current = Currency::base();
         }
 
@@ -86,13 +84,7 @@ final class CurrencyContext
     {
         self::$current = $currency;
 
-        setcookie(self::COOKIE, $currency->code, [
-            'expires' => time() + self::MAX_AGE,
-            'path' => '/',
-            'secure' => Session::isHttps() || Session::httpsRequired(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
+        PreferenceCookie::write(self::COOKIE, $currency->code);
     }
 
     /** Podstawia repozytorium (testy) i czyści zapamiętane wartości; null wraca do bazy PostgreSQL. */

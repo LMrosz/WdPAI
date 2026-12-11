@@ -18,8 +18,6 @@ final class Locale
     /** @var list<string> */
     public const SUPPORTED = ['pl', 'en'];
 
-    private const MAX_AGE = 31536000;
-
     private static ?string $current = null;
 
     public static function isSupported(string $code): bool
@@ -34,9 +32,9 @@ final class Locale
             return self::$current;
         }
 
-        $cookie = $_COOKIE[self::COOKIE] ?? null;
+        $cookie = PreferenceCookie::read(self::COOKIE);
 
-        return self::$current = is_string($cookie) && self::isSupported($cookie) ? $cookie : self::DEFAULT;
+        return self::$current = $cookie !== null && self::isSupported($cookie) ? $cookie : self::DEFAULT;
     }
 
     /** Ustawia język do końca żądania (bez ciasteczka) — np. dla wiadomości e-mail wysyłanych z zadania CRON. */
@@ -54,13 +52,7 @@ final class Locale
 
         self::$current = $code;
 
-        setcookie(self::COOKIE, $code, [
-            'expires' => time() + self::MAX_AGE,
-            'path' => '/',
-            'secure' => Session::isHttps() || Session::httpsRequired(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ]);
+        PreferenceCookie::write(self::COOKIE, $code);
     }
 
     /** Wraca do ustawienia z ciasteczka (testy i procesy długotrwałe). */
