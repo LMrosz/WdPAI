@@ -38,8 +38,7 @@ final class UserApiController extends AppController
     /** DELETE /api/users/{id} – usuwa konto (204). Własnego konta nie da się usunąć (422). */
     public function delete(string $id): void
     {
-        $actor = $this->requirePermission(Permission::ManageUsers);
-        $this->requireValidCsrfHeader();
+        $actor = $this->authorizeChange(Permission::ManageUsers);
 
         $this->admin()->delete($actor, $this->idFromPath($id));
 
@@ -52,8 +51,7 @@ final class UserApiController extends AppController
      */
     public function block(string $id): void
     {
-        $actor = $this->requirePermission(Permission::ManageUsers);
-        $this->requireValidCsrfHeader();
+        $actor = $this->authorizeChange(Permission::ManageUsers);
 
         $targetId = $this->idFromPath($id);
         $blocked = $this->jsonBody()['blocked'] ?? null;
@@ -71,8 +69,7 @@ final class UserApiController extends AppController
      */
     public function role(string $id): void
     {
-        $actor = $this->requirePermission(Permission::ManageAdmins);
-        $this->requireValidCsrfHeader();
+        $actor = $this->authorizeChange(Permission::ManageAdmins);
 
         $targetId = $this->idFromPath($id);
         $code = $this->jsonBody()['role'] ?? null;
@@ -83,6 +80,15 @@ final class UserApiController extends AppController
         }
 
         $this->json(['user' => $this->present($this->admin()->changeRole($actor, $targetId, $role), $actor)]);
+    }
+
+    /** Akcja zmieniająca dane: wymaga sesji, uprawnienia i tokenu CSRF w nagłówku; zwraca osobę wykonującą. */
+    private function authorizeChange(Permission $permission): User
+    {
+        $actor = $this->requirePermission($permission);
+        $this->requireValidCsrfHeader();
+
+        return $actor;
     }
 
     /**

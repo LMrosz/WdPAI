@@ -29,31 +29,35 @@ final class PostgresFailedLoginRepository implements FailedLoginRepositoryInterf
 
     public function recentForAccount(string $email, string $ipAddress, int $windowSeconds): array
     {
-        $statement = $this->database->prepare(
-            "SELECT EXTRACT(EPOCH FROM attempted_at)::bigint
-             FROM failed_logins
-             WHERE email = :email AND ip_address = :ip
-               AND attempted_at > CURRENT_TIMESTAMP - make_interval(secs => :window)
-             ORDER BY attempted_at"
-        );
-        $statement->bindValue('email', $email);
-        $statement->bindValue('ip', $ipAddress);
-        $statement->bindValue('window', $windowSeconds, PDO::PARAM_INT);
-        $statement->execute();
-
-        return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+        return $this->recentAttempts('email = :email AND ip_address = :ip', ['email' => $email, 'ip' => $ipAddress], $windowSeconds);
     }
 
     public function recentForIp(string $ipAddress, int $windowSeconds): array
     {
+        return $this->recentAttempts('ip_address = :ip', ['ip' => $ipAddress], $windowSeconds);
+    }
+
+    /**
+     * Czasy (uniksowe) nieudanych prób z ostatnich $windowSeconds sekund dla podanego warunku, od najstarszej.
+     * Warunek jest stałym tekstem z tej klasy, a wartości idą parametrami.
+     *
+     * @param array<string, string> $parameters
+     * @return list<int>
+     */
+    private function recentAttempts(string $condition, array $parameters, int $windowSeconds): array
+    {
         $statement = $this->database->prepare(
             "SELECT EXTRACT(EPOCH FROM attempted_at)::bigint
              FROM failed_logins
-             WHERE ip_address = :ip
+             WHERE {$condition}
                AND attempted_at > CURRENT_TIMESTAMP - make_interval(secs => :window)
              ORDER BY attempted_at"
         );
-        $statement->bindValue('ip', $ipAddress);
+
+        foreach ($parameters as $name => $value) {
+            $statement->bindValue($name, $value);
+        }
+
         $statement->bindValue('window', $windowSeconds, PDO::PARAM_INT);
         $statement->execute();
 
