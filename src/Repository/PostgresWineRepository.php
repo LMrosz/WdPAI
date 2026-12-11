@@ -26,6 +26,8 @@ use PDOException;
  */
 final class PostgresWineRepository implements WineRepositoryInterface, WineWriterInterface
 {
+    use RunsInTransaction;
+
     private const UNIQUE_VIOLATION = '23505';
 
     /** Kolumny wersji podstawowej (formularz edycji). */
@@ -126,24 +128,23 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
      */
     public function create(WineData $data): Wine
     {
-        $this->database->beginTransaction();
-
         try {
-            $statement = $this->database->prepare(
-                'INSERT INTO wines (name, category, type, grape, vintage, abv, award, notes, story,
-                                    aroma, palate, finish, serving, cellaring, price)
-                 VALUES (:name, :category, :type, :grape, :vintage, :abv, :award, :notes, :story,
-                         :aroma, :palate, :finish, :serving, :cellaring, :price)
-                 RETURNING id'
-            );
-            $statement->execute($this->toParameters($data));
-            $id = (int) $statement->fetchColumn();
+            $id = $this->inTransaction(function () use ($data): int {
+                $statement = $this->database->prepare(
+                    'INSERT INTO wines (name, category, type, grape, vintage, abv, award, notes, story,
+                                        aroma, palate, finish, serving, cellaring, price)
+                     VALUES (:name, :category, :type, :grape, :vintage, :abv, :award, :notes, :story,
+                             :aroma, :palate, :finish, :serving, :cellaring, :price)
+                     RETURNING id'
+                );
+                $statement->execute($this->toParameters($data));
+                $id = (int) $statement->fetchColumn();
 
-            $this->replacePairings($id, $data->pairings);
-            $this->database->commit();
+                $this->replacePairings($id, $data->pairings);
+
+                return $id;
+            });
         } catch (\Throwable $exception) {
-            $this->database->rollBack();
-
             throw $this->translate($exception);
         }
 
@@ -153,31 +154,27 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
     /** Zmienia wszystkie pola wina o podanym id; zwraca false, gdy takiego wina nie ma. */
     public function update(int $id, WineData $data): bool
     {
-        $this->database->beginTransaction();
-
         try {
-            $statement = $this->database->prepare(
-                'UPDATE wines
-                 SET name = :name, category = :category, type = :type, grape = :grape, vintage = :vintage,
-                     abv = :abv, award = :award, notes = :notes, story = :story, aroma = :aroma,
-                     palate = :palate, finish = :finish, serving = :serving, cellaring = :cellaring,
-                     price = :price, updated_at = CURRENT_TIMESTAMP
-                 WHERE id = :id'
-            );
-            $statement->execute($this->toParameters($data) + ['id' => $id]);
+            return $this->inTransaction(function () use ($id, $data): bool {
+                $statement = $this->database->prepare(
+                    'UPDATE wines
+                     SET name = :name, category = :category, type = :type, grape = :grape, vintage = :vintage,
+                         abv = :abv, award = :award, notes = :notes, story = :story, aroma = :aroma,
+                         palate = :palate, finish = :finish, serving = :serving, cellaring = :cellaring,
+                         price = :price, updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id'
+                );
+                $statement->execute($this->toParameters($data) + ['id' => $id]);
 
-            $found = $statement->rowCount() > 0;
+                $found = $statement->rowCount() > 0;
 
-            if ($found) {
-                $this->replacePairings($id, $data->pairings);
-            }
+                if ($found) {
+                    $this->replacePairings($id, $data->pairings);
+                }
 
-            $this->database->commit();
-
-            return $found;
+                return $found;
+            });
         } catch (\Throwable $exception) {
-            $this->database->rollBack();
-
             throw $this->translate($exception);
         }
     }
