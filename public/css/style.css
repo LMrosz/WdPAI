@@ -84,6 +84,11 @@ body {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.625;
+  /* stopka zostaje przy dolnej krawędzi także na krótkich stronach (margin-top: auto przy .site-footer) */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 /* Nagłówki: Playfair Display (display-lg-mobile: 36px / 44px) */
@@ -421,6 +426,7 @@ nav a[aria-current="page"] {
 
 /* Stopka */
 .site-footer {
+  margin-top: auto;
   padding-block: var(--space-lg);
   color: var(--color-muted);
   background-color: var(--color-surface);
