@@ -77,6 +77,22 @@ final class ImageUploader
      */
     public function validate(array $file): string
     {
+        $tmpName = $this->uploadedTempFile($file);
+
+        $this->requireAllowedSize($tmpName);
+
+        $mime = $this->detectMime($tmpName);
+
+        $name = is_string($file['name'] ?? null) ? $file['name'] : '';
+        $this->requireExtensionMatching($name, $mime);
+        $this->requireRealImage($tmpName, $mime);
+
+        return self::TYPES[$mime];
+    }
+
+    /** Ścieżka pliku tymczasowego, jeśli PHP przyjął wysyłkę bez błędu i plik naprawdę pochodzi z uploadu. */
+    private function uploadedTempFile(array $file): string
+    {
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
         $tmpName = $file['tmp_name'] ?? null;
 
@@ -88,6 +104,11 @@ final class ImageUploader
             throw new UploadException('upload_failed', 'PHP upload error ' . var_export($error, true));
         }
 
+        return $tmpName;
+    }
+
+    private function requireAllowedSize(string $tmpName): void
+    {
         $size = filesize($tmpName);
 
         if ($size === false || $size === 0) {
@@ -97,20 +118,32 @@ final class ImageUploader
         if ($size > self::MAX_BYTES) {
             throw new UploadException('too_large');
         }
+    }
 
+    /** Typ MIME odczytany z zawartości pliku (nie z nagłówka przeglądarki), tylko z listy dozwolonych. */
+    private function detectMime(string $tmpName): string
+    {
         $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($tmpName);
 
         if (!is_string($mime) || !isset(self::TYPES[$mime])) {
             throw new UploadException('invalid_type', 'MIME ' . var_export($mime, true));
         }
 
-        $name = is_string($file['name'] ?? null) ? $file['name'] : '';
+        return $mime;
+    }
+
+    private function requireExtensionMatching(string $name, string $mime): void
+    {
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
         if (!isset(self::EXTENSIONS[$extension]) || self::EXTENSIONS[$extension] !== $mime) {
             throw new UploadException('invalid_extension', 'Extension ' . $extension . ' for ' . $mime);
         }
+    }
 
+    /** Plik musi dać się odczytać jako obraz tego samego typu, w dozwolonych wymiarach. */
+    private function requireRealImage(string $tmpName, string $mime): void
+    {
         $info = @getimagesize($tmpName);
 
         if ($info === false || $info[2] !== self::IMAGE_TYPES[$mime]) {
@@ -123,8 +156,6 @@ final class ImageUploader
             || $width * $height > self::MAX_PIXELS) {
             throw new UploadException('invalid_image', 'Dimensions ' . $width . 'x' . $height);
         }
-
-        return self::TYPES[$mime];
     }
 
     /**

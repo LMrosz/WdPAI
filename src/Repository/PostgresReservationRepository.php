@@ -82,7 +82,41 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
     /** Kroki rezerwacji; wywoływane wewnątrz transakcji z book(). */
     private function bookInTransaction(int $userId, int $sessionId, int $seats, string $currencyCode): Reservation
     {
-        // blokada wiersza terminu: kolejne rezerwacje tego terminu czekają tu na zakończenie tej
+        $session = $this->lockBookableSession($sessionId, $seats);
+        $existing = $this->findExisting($userId, $sessionId);
+
+        if ($existing !== false && $existing['status'] === 'confirmed') {
+            throw new ReservationException('already_booked');
+        }
+
+        if ($this->confirmedSeats($sessionId) + $seats > (int) $session['seats_total']) {
+            throw new ReservationException('not_enough_seats');
+        }
+
+        // migawka kursu z tej samej transakcji; waluta spoza słownika oznacza złotego (kurs 1)
+        $currency = $this->currency($currencyCode);
+        $values = [
+            'seats' => $seats,
+            'price' => $session['price_per_person'],
+            'currency' => $currency->code,
+            'rate' => $currency->ratePerPln,
+        ];
+
+        $id = $existing === false
+            ? $this->insertReservation($userId, $sessionId, $values)
+            : $this->reviveReservation((int) $existing['id'], $values);
+
+        return $this->fetch($id);
+    }
+
+    /**
+     * Blokuje wiersz terminu (kolejne rezerwacje tego terminu czekają na zakończenie tej transakcji)
+     * i sprawdza, czy termin istnieje, jest w przyszłości i mieści grupę.
+     *
+     * @return array<string, mixed>
+     */
+    private function lockBookableSession(int $sessionId, int $seats): array
+    {
         $statement = $this->database->prepare(
             'SELECT s.seats_total, s.starts_at > CURRENT_TIMESTAMP AS is_upcoming, LEAST(t.max_group_size, 12) AS max_seats,
                     t.price_per_person
@@ -106,62 +140,61 @@ final class PostgresReservationRepository implements ReservationRepositoryInterf
             throw new ReservationException('group_too_large');
         }
 
+        return $session;
+    }
+
+    /** @return array{id: int|string, status: string}|false */
+    private function findExisting(int $userId, int $sessionId): array|false
+    {
         $statement = $this->database->prepare(
             'SELECT id, status FROM reservations WHERE user_id = :user AND session_id = :session'
         );
         $statement->execute(['user' => $userId, 'session' => $sessionId]);
-        $existing = $statement->fetch();
 
-        if ($existing !== false && $existing['status'] === 'confirmed') {
-            throw new ReservationException('already_booked');
-        }
+        return $statement->fetch();
+    }
 
+    private function confirmedSeats(int $sessionId): int
+    {
         $statement = $this->database->prepare(
             "SELECT COALESCE(SUM(seats), 0) FROM reservations WHERE session_id = :session AND status = 'confirmed'"
         );
         $statement->execute(['session' => $sessionId]);
 
-        if ((int) $statement->fetchColumn() + $seats > (int) $session['seats_total']) {
-            throw new ReservationException('not_enough_seats');
-        }
+        return (int) $statement->fetchColumn();
+    }
 
-        // migawka kursu z tej samej transakcji; waluta spoza słownika oznacza złotego (kurs 1)
-        $currency = $this->currency($currencyCode);
+    /** @param array{seats: int, price: mixed, currency: string, rate: mixed} $values */
+    private function insertReservation(int $userId, int $sessionId, array $values): int
+    {
+        $statement = $this->database->prepare(
+            'INSERT INTO reservations (user_id, session_id, seats, price_per_person_pln, currency_code, rate_per_pln)
+             VALUES (:user, :session, :seats, :price, :currency, :rate)
+             RETURNING id'
+        );
+        $statement->execute($values + ['user' => $userId, 'session' => $sessionId]);
 
-        if ($existing !== false) {
-            // użytkownik anulował wcześniej tę rezerwację, a UNIQUE (user_id, session_id) pozwala na jeden wiersz;
-            // to nowa rezerwacja, więc przypomnienie o terminie ma znów być wysłane (reminder_sent_at = NULL)
-            $statement = $this->database->prepare(
-                "UPDATE reservations SET seats = :seats, status = 'confirmed', created_at = CURRENT_TIMESTAMP,
-                        updated_at = CURRENT_TIMESTAMP, reminder_sent_at = NULL,
-                        price_per_person_pln = :price, currency_code = :currency, rate_per_pln = :rate
-                 WHERE id = :id
-                 RETURNING id"
-            );
-            $statement->execute([
-                'seats' => $seats,
-                'price' => $session['price_per_person'],
-                'currency' => $currency->code,
-                'rate' => $currency->ratePerPln,
-                'id' => $existing['id'],
-            ]);
-        } else {
-            $statement = $this->database->prepare(
-                'INSERT INTO reservations (user_id, session_id, seats, price_per_person_pln, currency_code, rate_per_pln)
-                 VALUES (:user, :session, :seats, :price, :currency, :rate)
-                 RETURNING id'
-            );
-            $statement->execute([
-                'user' => $userId,
-                'session' => $sessionId,
-                'seats' => $seats,
-                'price' => $session['price_per_person'],
-                'currency' => $currency->code,
-                'rate' => $currency->ratePerPln,
-            ]);
-        }
+        return (int) $statement->fetchColumn();
+    }
 
-        return $this->fetch((int) $statement->fetchColumn());
+    /**
+     * Użytkownik anulował wcześniej tę rezerwację, a UNIQUE (user_id, session_id) pozwala na jeden wiersz;
+     * to nowa rezerwacja, więc przypomnienie o terminie ma znów być wysłane (reminder_sent_at = NULL).
+     *
+     * @param array{seats: int, price: mixed, currency: string, rate: mixed} $values
+     */
+    private function reviveReservation(int $id, array $values): int
+    {
+        $statement = $this->database->prepare(
+            "UPDATE reservations SET seats = :seats, status = 'confirmed', created_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP, reminder_sent_at = NULL,
+                    price_per_person_pln = :price, currency_code = :currency, rate_per_pln = :rate
+             WHERE id = :id
+             RETURNING id"
+        );
+        $statement->execute($values + ['id' => $id]);
+
+        return (int) $statement->fetchColumn();
     }
 
     /** Waluta ze słownika (kurs aktualny w tej transakcji) albo złoty, gdy kodu nie ma w tabeli currencies. */
