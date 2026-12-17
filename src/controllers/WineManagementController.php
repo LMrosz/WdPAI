@@ -193,6 +193,28 @@ final class WineManagementController extends AppController
      */
     private function readForm(): array
     {
+        $old = $this->readFormInput();
+
+        $errors = $this->validationMessages(Validator::withRules($old, self::fieldRules()));
+        $pairings = $this->parsePairings($old['pairings']);
+
+        if (count($pairings) > self::PAIRINGS_MAX || $this->hasTooLongDish($pairings)) {
+            $errors['pairings'] = $this->text('wines.form.pairings_error', [
+                'max' => self::PAIRINGS_MAX,
+                'length' => self::DISH_MAX,
+            ]);
+        }
+
+        return [$this->wineData($old, $pairings), $errors, $old];
+    }
+
+    /**
+     * Pola formularza po przycięciu spacji; to samo trafia z powrotem do formularza przy błędzie.
+     *
+     * @return array<string, string>
+     */
+    private function readFormInput(): array
+    {
         $old = [
             'name' => trim($this->postString('name')),
             'category' => $this->postString('category'),
@@ -208,19 +230,16 @@ final class WineManagementController extends AppController
             $old[$field] = trim($this->postString($field));
         }
 
-        $validator = Validator::withRules($old, self::fieldRules());
+        return $old;
+    }
 
-        $errors = $this->validationMessages($validator);
-        $pairings = $this->parsePairings($old['pairings']);
-
-        if (count($pairings) > self::PAIRINGS_MAX || $this->hasTooLongDish($pairings)) {
-            $errors['pairings'] = $this->text('wines.form.pairings_error', [
-                'max' => self::PAIRINGS_MAX,
-                'length' => self::DISH_MAX,
-            ]);
-        }
-
-        $data = new WineData(
+    /**
+     * @param array<string, string> $old
+     * @param list<string> $pairings
+     */
+    private function wineData(array $old, array $pairings): WineData
+    {
+        return new WineData(
             name: $old['name'],
             category: $old['category'],
             type: $old['type'],
@@ -238,8 +257,6 @@ final class WineManagementController extends AppController
             cellaring: $this->nullIfEmpty($old['cellaring']),
             pairings: $pairings,
         );
-
-        return [$data, $errors, $old];
     }
 
     /** Wartości z bazy jako teksty do pól formularza (liczby z przecinkiem, potrawy po jednej w wierszu). */

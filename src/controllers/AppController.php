@@ -38,9 +38,35 @@ abstract class AppController
 
         $content = $this->content();
 
+        $variables += $this->sharedViewVariables($content);
+
+        extract($variables, EXTR_SKIP);
+
+        if (!$withLayout) {
+            require $templatePath;
+
+            return;
+        }
+
+        ob_start();
+        require $templatePath;
+        $main = (string) ob_get_clean();
+
+        $flash = $this->takeFlash($content);
+
+        require $viewsPath . 'layout.html.php';
+    }
+
+    /**
+     * Zmienne dostępne w każdym widoku.
+     *
+     * @return array<string, mixed>
+     */
+    private function sharedViewVariables(SiteContent $content): array
+    {
         // $content, $t (tekst z escapowaniem), $e (escapowanie), $csrf (token do formularzy POST)
         // i $authUser (dane z sesji albo null) są dostępne w każdym widoku
-        $variables += [
+        return [
             'content' => $content,
             't' => static fn (string $key, array $replace = []): string => self::escape($content->text($key, $replace)),
             'e' => static fn (mixed $value): string => self::escape($value),
@@ -55,25 +81,15 @@ abstract class AppController
             'currentPath' => Locale::safeReturnPath($_SERVER['REQUEST_URI'] ?? '/'),
             'canManageUsers' => $this->can(Permission::ManageUsers),
         ];
+    }
 
-        extract($variables, EXTR_SKIP);
-
-        if (!$withLayout) {
-            require $templatePath;
-
-            return;
-        }
-
-        ob_start();
-        require $templatePath;
-        $main = (string) ob_get_clean();
-
-        // komunikat zapisany przez flash() przed przekierowaniem pokazuje się raz, na kolejnej stronie
+    /** Komunikat zapisany przez flash() przed przekierowaniem pokazuje się raz, na kolejnej stronie. */
+    private function takeFlash(SiteContent $content): ?string
+    {
         $flashKey = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
-        $flash = is_string($flashKey) ? $content->text($flashKey) : null;
 
-        require $viewsPath . 'layout.html.php';
+        return is_string($flashKey) ? $content->text($flashKey) : null;
     }
 
     /** Objaśnienie przeliczenia cen pod listami (puste dla złotego, w którym ceny są zapisane w bazie). */

@@ -43,7 +43,7 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Testy jednostkowe (Lab 14) | PHPUnit: walidator, adres e-mail, role i uprawnienia, limit prób logowania, formatowanie, język i spójność tłumaczeń; polecenie w sekcji „Testy jednostkowe” | gotowe (Lab 14) |
 | Eksport bazy (Lab 14) | Pełny plik `database/export/vinokeep-export.sql` (schemat i dane demonstracyjne), sprawdzony importem do pustej bazy | gotowe (Lab 14) |
 | Wdrożenie na serwer | Publiczny adres aplikacji | planowane, jeszcze niewykonane |
-| Baza PostgreSQL | Schemat z 11 tabelami (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia, waluty), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
+| Baza PostgreSQL | Schemat z 12 tabelami i jednym widokiem (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia, waluty, dziennik nieudanych logowań), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
 | Role użytkowników | `GUEST`, `CELLAR_MASTER`, `ADMIN` (może być ich wielu) i `WINERY_OWNER` (jeden, wymuszone indeksem w bazie) z uprawnieniami sprawdzanymi po stronie serwera (401 bez logowania, 403 przy niewłaściwej roli) | gotowe |
 | Bezpieczeństwo (Lab 12) | HTTPS z przekierowaniem z HTTP, limit prób logowania (429 i `Retry-After`), dziennik nieudanych logowań bez haseł, singleton repozytorium użytkowników, błędy tylko w logu serwera; tabela dowodów dla wszystkich punktów A1–E5 w sekcji „Bezpieczeństwo (Lab 12)” | gotowe (Lab 12) |
 | Rezerwacje degustacji | Zalogowany użytkownik rezerwuje i anuluje miejsca na `/tastings` bez przeładowania strony (`POST /api/reservations`, `DELETE /api/reservations/{id}`); liczbę wolnych miejsc zwraca widok bazy, a zapis działa w transakcji z blokadą terminu, więc nie da się sprzedać więcej miejsc, niż jest | gotowe (Lab 8 i 11) |
@@ -65,11 +65,44 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Zadania cykliczne | `crond` (busybox) w osobnym kontenerze `cron`, skrypt `bin/send-tasting-reminders.php` |
 | Narzędzia | Mailpit (podgląd maili), pgAdmin (zarządzanie bazą) |
 
+## Architektura
+
+Aplikacja ma własną, lekką architekturę MVC bez frameworka. Żądanie przechodzi przez warstwy w jednym kierunku, a każda warstwa korzysta tylko z tych, które leżą pod nią:
+
+```mermaid
+flowchart TD
+    Browser[Przeglądarka] -->|HTTPS| Nginx[nginx]
+    Nginx -->|FastCGI| Index["public/index.php (punkt wejścia)"]
+    Index --> Routing["Routing: metoda + wzorzec adresu"]
+    Routing --> Controller["Kontrolery (AppController i potomkowie): żądanie, status HTTP, odpowiedź"]
+    Controller --> View["Widoki public/views + partiale: HTML, escapowanie"]
+    Controller --> Service["Serwisy: AuthService, UserAdminService, LoginThrottle, MailService, ImageUploader, Validator"]
+    Controller --> RepoInterface["Interfejsy repozytoriów"]
+    Service --> RepoInterface
+    RepoInterface -.->|implementują| Repository["Postgres*Repository: cały SQL, zapytania parametryzowane"]
+    Repository --> Database["Database (PDO)"]
+    Database --> Postgres[(PostgreSQL)]
+    Controller -.-> Model["Model, Dto, Exception: dane i błędy przekazywane między warstwami"]
+    Service -.-> Model
+    Repository -.-> Model
+```
+
+| Warstwa | Katalog | Odpowiedzialność | Czego nie robi |
+|---|---|---|---|
+| Wejście i routing | `public/index.php`, `src/Routing.php` | lista tras (biała lista metod i adresów), wywołanie akcji kontrolera, zamiana wyjątków HTTP na strony błędów | nie zawiera logiki biznesowej |
+| Kontrolery | `src/controllers/` | odczyt żądania, walidacja wejścia, sprawdzenie uprawnień i tokenu CSRF, wybór statusu i widoku albo JSON-a | nie zawiera SQL (żaden kontroler nie woła `prepare()`), HTML składają widoki |
+| Serwisy | `src/Service/` | reguły aplikacji: logowanie, limit prób, blokady i role, e-maile, upload zdjęć, język i waluta, zadanie CRON | nie renderuje widoków i nie zwraca odpowiedzi HTTP (to robi kontroler) |
+| Repozytoria | `src/Repository/` | interfejsy i implementacje dla PostgreSQL; jedyne miejsce z SQL, transakcje (`RunsInTransaction`) | nie decyduje o uprawnieniach |
+| Model, DTO, wyjątki | `src/Model/`, `src/Dto/`, `src/Exception/` | typowane obiekty (`User`, `Wine`, `Reservation`, `Email`, `Role`, `Permission`) i wyjątki z kodem HTTP | nie sięga do bazy |
+| Widoki i frontend | `public/views/`, `public/js/`, `public/css/` | HTML (layout i partiale), walidacja po stronie przeglądarki, Fetch API, style | nie zna bazy; dane dostaje od kontrolera |
+
+Zależności prowadzą w dół: kontroler zależy od serwisów i od **interfejsów** repozytoriów (np. `WineRepositoryInterface`), a konkretną implementację PostgreSQL tworzy tylko konstruktor kontrolera (`$wines ?? new PostgresWineRepository(...)`), więc testy i przyszłe źródła danych mogą podać własną. Jedyne odstępstwo: modele `Tasting` i `TastingSession` używają pomocniczego `Formatter` do napisów ceny i daty.
+
 ## Szybki start
 
 ```bash
 git clone https://github.com/LMrosz/WdPAI.git
-cd my-app
+cd WdPAI
 cp .env.example .env
 docker compose up --build -d
 ```
@@ -79,6 +112,8 @@ docker compose up --build -d
 | Aplikacja | https://localhost:8443 (http://localhost:8080 przekierowuje na HTTPS) |
 | Mailpit | http://localhost:8025 |
 | pgAdmin | http://localhost:5050 |
+
+Konta demonstracyjne (hasło `Winiarz-2026!`, tylko do pracy lokalnej): `gosc@corvo-bianco.example` (gość), `piwniczy@corvo-bianco.example` (piwniczy), `admin@corvo-bianco.example` (administrator) i `wlasciciel@corvo-bianco.example` (właściciel winnicy). Pierwszy start z pustym wolumenem sam tworzy schemat i dane demonstracyjne (skrypty `database/01`–`10`), nic nie trzeba importować ręcznie.
 
 Aplikacja działa przez HTTPS z certyfikatem samopodpisanym, który powstaje przy budowie obrazu nginx (tylko do pracy lokalnej), więc przeglądarka pokaże ostrzeżenie: wybierz „Zaawansowane”, a potem „Przejdź do localhost”. Ostrzeżenie znika, gdy zaufasz certyfikatowi lokalnemu z `mkcert` (opcjonalnie, patrz „Zaufany certyfikat lokalny” niżej). Jeśli wolisz zwykłe HTTP, ustaw w `.env` `FORCE_HTTPS=0` i uruchom `docker compose up -d`; wtedy aplikacja działa pod `http://localhost:8080` (szczegóły w „Bezpieczeństwo (Lab 12)”).
 
@@ -98,7 +133,9 @@ Przy starcie kontener `server` kopiuje te pliki zamiast certyfikatu samopodpisan
 
 Porty i dane dostępowe są w pliku `.env`, który powstaje z wzoru `.env.example` (sam `.env` jest w `.gitignore`): `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MAILPIT_PORT`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM`, `MAIL_FROM_NAME`, `APP_URL`, `FORCE_HTTPS`, `HTTPS_PORT`, `PGADMIN_PORT`, `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD`. Bez pliku `.env` compose używa tych samych wartości domyślnych. Zatrzymanie: `docker compose down`.
 
-Przy pierwszym starcie z pustym wolumenem bazy tabele i dane demonstracyjne tworzą się same. Jeśli wolumen `pg-data` już istnieje, trzeba załadować schemat ręcznie (patrz „Baza danych”). Po aktualizacji z wcześniejszego laboratorium wystarczy dopisać do działającej bazy migrację z Lab 11:
+### Aktualizacja istniejącej bazy (tylko gdy masz wolumen z wcześniejszej wersji)
+
+Świeża instalacja tego nie potrzebuje. Jeśli wolumen `pg-data` istnieje już z wcześniejszej wersji projektu, skrypty startowe nie uruchomią się drugi raz i nowe migracje trzeba wykonać ręcznie (patrz też „Baza danych”). Po aktualizacji z wcześniejszego laboratorium wystarczy dopisać do działającej bazy migrację z Lab 11:
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04-user-administration.sql
@@ -139,6 +176,7 @@ Wina są przechowywane w PostgreSQL. Połączenie PDO tworzy w jednym miejscu kl
 erDiagram
     roles ||--o{ users : "ma rolę"
     users ||--o{ reservations : "składa"
+    tasting_sessions ||--|| tasting_session_availability : "widok wolnych miejsc"
     tastings ||--o{ tasting_sessions : "ma terminy"
     tasting_sessions ||--o{ reservations : "dotyczy"
     tastings ||--o{ tasting_wines : "podaje"
@@ -160,6 +198,7 @@ erDiagram
         varchar display_name
         smallint role_id FK
         boolean is_blocked
+        varchar locale
         timestamptz created_at
         timestamptz updated_at
     }
@@ -180,6 +219,7 @@ erDiagram
         varchar serving
         varchar cellaring
         numeric price
+        varchar image_path
         timestamptz created_at
         timestamptz updated_at
     }
@@ -187,13 +227,23 @@ erDiagram
         bigint wine_id PK
         varchar locale PK
         varchar name
+        varchar type
+        varchar grape
+        varchar award
         text notes
+        text story
+        text aroma
+        text palate
+        text finish
+        varchar serving
+        varchar cellaring
         varchar_array pairings
     }
     tasting_translations {
         bigint tasting_id PK
         varchar locale PK
         varchar name
+        varchar badge
         text description
     }
     wine_pairings {
@@ -231,6 +281,7 @@ erDiagram
         char currency_code FK
         numeric rate_per_pln
         numeric total_amount
+        timestamptz reminder_sent_at
         timestamptz created_at
         timestamptz updated_at
     }
@@ -239,8 +290,29 @@ erDiagram
         varchar symbol
         numeric rate_per_pln
         smallint sort_order
+        timestamptz updated_at
+    }
+    failed_logins {
+        bigint id PK
+        varchar email
+        varchar ip_address
+        varchar reason
+        varchar user_agent
+        timestamptz attempted_at
+    }
+    tasting_session_availability {
+        bigint session_id
+        bigint tasting_id
+        varchar tasting_name
+        timestamptz starts_at
+        smallint seats_total
+        smallint max_seats
+        bigint seats_booked
+        bigint seats_free
     }
 ```
+
+`tasting_session_availability` to widok (nie tabela): łączy terminy z rezerwacjami i liczy wolne miejsca. `failed_logins` to dziennik bez kluczy obcych, bo wpis powstaje też dla adresów, których nie ma w `users`.
 
 | Tabela | Do czego służy | Najważniejsze reguły |
 |---|---|---|
@@ -254,6 +326,7 @@ erDiagram
 | `tasting_wines` | Wina podawane na degustacji (relacja M:N) | klucz główny złożony z obu kluczy obcych |
 | `tasting_sessions` | Terminy degustacji z liczbą miejsc | jeden termin na degustację i godzinę |
 | `reservations` | Rezerwacje gości na terminy; od Lab 14 z migawką ceny: cena za osobę w PLN, waluta, kurs i `total_amount` (kolumna generowana: miejsca × cena × kurs, zaokrąglone do 2 miejsc) | 1–12 miejsc, status `confirmed` lub `cancelled`, jedna rezerwacja użytkownika na termin, waluta z tabeli `currencies` (`RESTRICT`), kurs dodatni |
+| `failed_logins` | Dziennik nieudanych prób logowania (Lab 12): adres e-mail małymi literami, IP, powód, przeglądarka i czas; bez haseł | powód tylko `invalid_credentials` albo `account_blocked`, indeks `(email, ip_address, attempted_at)` do limitu prób |
 | `currencies` | Słownik walut cen (Lab 14): kod ISO, symbol i kurs względem PLN (ile jednostek waluty przypada na 1 zł), kolejność w przełączniku | kod trzy wielkie litery, kurs dodatni, złoty zawsze 1; kursy wpisuje się ręcznie (`UPDATE currencies SET rate_per_pln = … WHERE code = 'EUR'`) |
 
 Aplikacja czyta `wines`, `wine_pairings`, `tastings`, `tasting_wines` i `tasting_sessions`, a `users` i `roles` ma w repozytorium użytkowników. `reservations` zapisuje transakcja rezerwacji (patrz „Rezerwacje degustacji”), a wolne miejsca w terminach liczy widok `tasting_session_availability`. Każdy klucz obcy ma jawną akcję `ON DELETE` i `ON UPDATE`: potrawy i powiązania degustacji znikają razem z rodzicem (`CASCADE`), a rola i termin z rezerwacjami nie mogą zostać usunięte (`RESTRICT`). Limit miejsc w terminie nie da się zapisać w `CHECK` (zależy od innych wierszy), więc pilnuje go transakcja w aplikacji z blokadą wiersza terminu.
@@ -460,6 +533,12 @@ Wygląd obu motywów opisują zmienne CSS w `public/css/style.css`: motyw jasny 
 - Przycisk w nagłówku przełącza kolejno: systemowy (ikona monitora), jasny (słońce), ciemny (księżyc).
 - Wybór jasny/ciemny jest zapisany w `localStorage` pod kluczem `theme`. W trybie systemowym nie ma zapisu i strona podąża za ustawieniem systemu.
 - Zmiana motywu w jednej karcie przeglądarki od razu przenosi się do pozostałych.
+
+## Responsywność
+
+Układ jest mobile-first: bazowe style dotyczą telefonu, a jedna reguła `@media (min-width: 64rem)` dokłada układ komputerowy (nagłówek w jednym wierszu, szersze kolumny). Pośrednie szerokości, w tym tablet, obsługują elastyczne układy: siatki `repeat(auto-fit, minmax(…, 1fr))` same dobierają liczbę kolumn kart (jedna na telefonie, dwie na tablecie 768 px, trzy lub cztery na komputerze), a kontener `.page` ma szerokość `min(100% - marginesy, maksimum)`. Dlatego osobny punkt przełamania dla tabletu nie jest potrzebny.
+
+Sprawdzono 13 widoków (strony publiczne, logowanie, rejestracja, konto, panel użytkowników, formularze win, strona 404) przy szerokościach 320, 360, 375, 390, 414, 768 i 1280 px oraz poziomo na telefonie (667×375), w obu językach i motywach: brak poziomego przewijania i elementów wystających poza ekran, a pola formularzy mają co najmniej 16 px (przeglądarki mobilne nie powiększają strony po kliknięciu). Zrzuty telefonu i komputera są w sekcji „Zrzuty ekranu”.
 
 ## Trasy
 
@@ -848,7 +927,7 @@ Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błę
 
 ## Wdrożenie na serwer (planowane)
 
-Publiczne wdrożenie (Caddy jako reverse proxy z `compose.production.yaml`, domena w zmiennej `DOMAIN`) nie zostało jeszcze wykonane, więc aplikacja działa lokalnie w Dockerze (sekcja „Szybki start”). Adres wdrożenia pojawi się tutaj po publikacji.
+Publiczne wdrożenie nie zostało jeszcze wykonane, więc aplikacja działa lokalnie w Dockerze (sekcja „Szybki start”). Adres wdrożenia i krótki opis konfiguracji produkcyjnej pojawią się tutaj po publikacji.
 
 ## Zmiana tekstów i marki
 
@@ -862,6 +941,6 @@ Nazwa winnicy, hasło, nazwa platformy, nawigacja i teksty interfejsu są w `con
 - Sekrety wyłącznie w `.env` (wzór: `.env.example`).
 - Szczegółowe zasady dla asystenta AI: `AGENTS.MD`.
 
-## Autorzy
+## Autorzy i zakres odpowiedzialności
 
-- Łukasz Mroszczak
+- Łukasz Mroszczak: autor całego projektu (projekt interfejsu, backend w PHP, baza PostgreSQL, Docker, testy, dokumentacja).

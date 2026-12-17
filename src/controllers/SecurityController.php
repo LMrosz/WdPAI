@@ -98,11 +98,7 @@ final class SecurityController extends AppController
         $retryAfter = $this->throttle()->retryAfter($email, $ipAddress);
 
         if ($retryAfter > 0) {
-            http_response_code(429);
-            header('Retry-After: ' . $retryAfter);
-            $this->renderLogin([], ['email' => $email], $this->text('login.too_many_attempts', [
-                'minutes' => (string) max(1, (int) ceil($retryAfter / 60)),
-            ]));
+            $this->rejectThrottled($email, $retryAfter);
 
             return;
         }
@@ -110,17 +106,13 @@ final class SecurityController extends AppController
         try {
             $user = $this->auth()->authenticate($email, $password);
         } catch (AccountBlockedException) {
-            $this->throttle()->recordFailure($email, $ipAddress, FailedLoginRepositoryInterface::ACCOUNT_BLOCKED, $this->userAgent());
-            http_response_code(403);
-            $this->renderLogin([], ['email' => $email], $this->text('login.account_blocked'));
+            $this->rejectFailedLogin(403, $email, $ipAddress, FailedLoginRepositoryInterface::ACCOUNT_BLOCKED, 'login.account_blocked');
 
             return;
         }
 
         if ($user === null) {
-            $this->throttle()->recordFailure($email, $ipAddress, FailedLoginRepositoryInterface::INVALID_CREDENTIALS, $this->userAgent());
-            http_response_code(422);
-            $this->renderLogin([], ['email' => $email], $this->text('login.invalid_credentials'));
+            $this->rejectFailedLogin(422, $email, $ipAddress, FailedLoginRepositoryInterface::INVALID_CREDENTIALS, 'login.invalid_credentials');
 
             return;
         }
@@ -128,6 +120,23 @@ final class SecurityController extends AppController
         Session::signIn($user);
 
         $this->redirect('/account');
+    }
+
+    /** Zapisuje nieudaną próbę w dzienniku i pokazuje formularz z ogólnym komunikatem (bez zdradzania powodu). */
+    private function rejectFailedLogin(int $status, string $email, string $ipAddress, string $reason, string $messageKey): void
+    {
+        $this->throttle()->recordFailure($email, $ipAddress, $reason, $this->userAgent());
+        http_response_code($status);
+        $this->renderLogin([], ['email' => $email], $this->text($messageKey));
+    }
+
+    private function rejectThrottled(string $email, int $retryAfter): void
+    {
+        http_response_code(429);
+        header('Retry-After: ' . $retryAfter);
+        $this->renderLogin([], ['email' => $email], $this->text('login.too_many_attempts', [
+            'minutes' => (string) max(1, (int) ceil($retryAfter / 60)),
+        ]));
     }
 
     /** GET /register – formularz rejestracji. */
