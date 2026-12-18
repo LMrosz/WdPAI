@@ -10,13 +10,13 @@ enum Role: string
     case Guest = 'GUEST';
     case CellarMaster = 'CELLAR_MASTER';
     case Admin = 'ADMIN';
-    case WineryOwner = 'WINERY_OWNER';
 
     /**
-     * Uprawnienia roli. Gość ma tylko to, co mają wszyscy (przeglądanie win i degustacji),
-     * piwniczy zarządza katalogiem win, a administrator dodatkowo usuwa wina i zarządza kontami.
-     * Właściciel winnicy (jedna osoba) ma wszystko, co administrator, a do tego zarządza samymi
-     * administratorami: nadaje im rolę, odbiera ją, blokuje i usuwa ich konta.
+     * Uprawnienia roli. Gość ma tylko to, co mają wszyscy (przeglądanie win i degustacji, a po zalogowaniu
+     * rezerwacje), piwniczy zarządza katalogiem win, a administrator (może być ich wielu) dodatkowo usuwa
+     * wina i zarządza wszystkimi kontami, także innych administratorów: blokuje je, usuwa i nadaje role.
+     * Własnego konta administrator nie zablokuje, nie usunie ani nie zdegraduje (UserAdminService),
+     * więc w systemie zawsze zostaje co najmniej jeden administrator.
      *
      * @return list<Permission>
      */
@@ -26,12 +26,6 @@ enum Role: string
             self::Guest => [],
             self::CellarMaster => [Permission::ManageWines],
             self::Admin => [Permission::ManageWines, Permission::DeleteWines, Permission::ManageUsers],
-            self::WineryOwner => [
-                Permission::ManageWines,
-                Permission::DeleteWines,
-                Permission::ManageUsers,
-                Permission::ManageAdmins,
-            ],
         };
     }
 

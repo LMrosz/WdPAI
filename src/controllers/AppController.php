@@ -124,12 +124,24 @@ abstract class AppController
         return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
     }
 
-    /** Wartość pola z POST jako tekst; brak pola albo tablica (np. email[]=x) daje pusty tekst. */
+    /**
+     * Wartość pola z POST jako tekst; brak pola albo tablica (np. email[]=x) daje pusty tekst.
+     * Tekst, który nie jest poprawnym UTF-8 (np. wysłany w kodowaniu Windows-1250), to błąd klienta (400):
+     * bez tego sprawdzenia trafiłby do PostgreSQL i skończył się błędem bazy (500).
+     */
     protected function postString(string $key): string
     {
         $value = $_POST[$key] ?? '';
 
-        return is_string($value) ? $value : '';
+        if (!is_string($value)) {
+            return '';
+        }
+
+        if (!mb_check_encoding($value, 'UTF-8')) {
+            throw new BadRequestException('Field "' . $key . '" is not valid UTF-8');
+        }
+
+        return $value;
     }
 
     /**

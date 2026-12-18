@@ -11,9 +11,11 @@ import { initPasswordToggles } from './modules/password-toggle.js';
 import { initCharCounters } from './modules/char-counter.js';
 import { initFormValidation } from './modules/form-validation.js';
 import { initWineSearch } from './modules/wine-search.js';
+import { initMobileMenu } from './modules/mobile-menu.js';
 
 const messages = loadMessages();
 
+initMobileMenu();
 initPasswordToggles(messages);
 initCharCounters(messages);
 initFormValidation(messages);

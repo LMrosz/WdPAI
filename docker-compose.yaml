@@ -29,7 +29,8 @@ services:
       # HTTPS z certyfikatem samopodpisanym; przy FORCE_HTTPS=1 port 8080 tylko przekierowuje na ten port
       - "${HTTPS_PORT:-8443}:443"
     environment:
-      HTTPS_PORT: ${HTTPS_PORT:-8443}
+      # adres, na który port 8080 przekierowuje przy FORCE_HTTPS=1 (ten sam co w linkach z e-maili)
+      APP_URL: ${APP_URL:-https://localhost:8443}
       FORCE_HTTPS: ${FORCE_HTTPS:-1}
     volumes:
       - .:/app

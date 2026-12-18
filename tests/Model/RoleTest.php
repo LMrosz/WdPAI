@@ -24,16 +24,18 @@ final class RoleTest extends TestCase
         $this->assertFalse(Role::CellarMaster->can(Permission::ManageUsers));
     }
 
-    public function testOnlyOwnerManagesAdministrators(): void
+    public function testAdministratorHasEveryPermission(): void
     {
-        $this->assertTrue(Role::WineryOwner->can(Permission::ManageAdmins));
-        $this->assertFalse(Role::Admin->can(Permission::ManageAdmins));
-        $this->assertTrue(Role::Admin->can(Permission::ManageUsers));
+        foreach (Permission::cases() as $permission) {
+            $this->assertTrue(Role::Admin->can($permission), $permission->value);
+        }
     }
 
     public function testRoleIsRestoredFromStoredValue(): void
     {
         $this->assertSame(Role::Admin, Role::tryFrom('ADMIN'));
         $this->assertNull(Role::tryFrom('ROOT'));
+        // dawna rola właściciela została połączona z administratorem (database/12-merge-owner-into-admin.sql)
+        $this->assertNull(Role::tryFrom('WINERY_OWNER'));
     }
 }

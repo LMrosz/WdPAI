@@ -1,25 +1,29 @@
 --
--- VinoKeep (Corvo Bianco): pelny eksport bazy danych (schemat, dane demonstracyjne i tlumaczenia PL/EN, migracje 01-10, w tym waluty i migawka ceny w rezerwacjach)
--- Wygenerowano: 2026-12-10, PostgreSQL 16, komenda:
+-- VinoKeep (Corvo Bianco): pelny eksport bazy danych (schemat, dane demonstracyjne i tlumaczenia PL/EN, migracje 01-12: waluty i migawka ceny w rezerwacjach, limit rejestracji, role GUEST, CELLAR_MASTER i ADMIN)
+-- Wygenerowano: 2026-12-17, PostgreSQL 16, komenda:
 --   pg_dump --no-owner --no-privileges --clean --if-exists --inserts --encoding=UTF8 <baza>
 -- Import do pustej bazy:
 --   createdb vinokeep && psql -v ON_ERROR_STOP=1 -d vinokeep -f database/export/vinokeep-export.sql
 -- W Dockerze (kontener "db", uzytkownik i baza z .env):
---   docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < database/export/vinokeep-export.sql
--- Konta demo (gosc@, piwniczy@, admin@, wlasciciel@ corvo-bianco.example) maja haslo z README i sluza tylko do pracy lokalnej.
+--   docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/export/vinokeep-export.sql
+-- Terminy degustacji maja daty z dnia eksportu; po imporcie dopisz terminy na najblizsze soboty:
+--   docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05-tasting-availability.sql
+-- Konta demo (gosc@ gosc, piwniczy@ piwniczy, admin@ i wlasciciel@ administratorzy; corvo-bianco.example) maja haslo z README i sluza tylko do pracy lokalnej.
 --
 
 --
 -- PostgreSQL database dump
 --
 
+\restrict JmgmEhWwVpluiAmXfzSxKXV54239Mgiw8NczUmwQJkEyRUCawmCWCayG5QNncV0
 
--- Dumped from database version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
--- Dumped by pg_dump version 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+-- Dumped from database version 19.0 (Debian 19.0-2.pgdg13+1)
+-- Dumped by pg_dump version 19.0 (Debian 19.0-2.pgdg13+1)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
+SET transaction_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SELECT pg_catalog.set_config('search_path', '', false);
@@ -49,13 +53,14 @@ SELECT
     NULL::integer AS seats_free,
     NULL::integer AS max_seats;
 DROP INDEX IF EXISTS public.wines_category_idx;
-DROP INDEX IF EXISTS public.users_single_owner_idx;
 DROP INDEX IF EXISTS public.users_role_id_idx;
 DROP INDEX IF EXISTS public.tasting_wines_wine_id_idx;
 DROP INDEX IF EXISTS public.tasting_sessions_starts_at_idx;
 DROP INDEX IF EXISTS public.reservations_user_created_idx;
 DROP INDEX IF EXISTS public.reservations_session_confirmed_idx;
 DROP INDEX IF EXISTS public.reservations_pending_reminder_idx;
+DROP INDEX IF EXISTS public.registration_attempts_notice_idx;
+DROP INDEX IF EXISTS public.registration_attempts_ip_idx;
 DROP INDEX IF EXISTS public.failed_logins_ip_idx;
 DROP INDEX IF EXISTS public.failed_logins_email_ip_idx;
 ALTER TABLE IF EXISTS ONLY public.wines DROP CONSTRAINT IF EXISTS wines_pkey;
@@ -75,8 +80,10 @@ ALTER TABLE IF EXISTS ONLY public.roles DROP CONSTRAINT IF EXISTS roles_pkey;
 ALTER TABLE IF EXISTS ONLY public.roles DROP CONSTRAINT IF EXISTS roles_code_key;
 ALTER TABLE IF EXISTS ONLY public.reservations DROP CONSTRAINT IF EXISTS reservations_user_session_key;
 ALTER TABLE IF EXISTS ONLY public.reservations DROP CONSTRAINT IF EXISTS reservations_pkey;
+ALTER TABLE IF EXISTS ONLY public.registration_attempts DROP CONSTRAINT IF EXISTS registration_attempts_pkey;
 ALTER TABLE IF EXISTS ONLY public.failed_logins DROP CONSTRAINT IF EXISTS failed_logins_pkey;
 ALTER TABLE IF EXISTS ONLY public.currencies DROP CONSTRAINT IF EXISTS currencies_pkey;
+ALTER TABLE IF EXISTS public.registration_attempts ALTER COLUMN id DROP DEFAULT;
 ALTER TABLE IF EXISTS public.failed_logins ALTER COLUMN id DROP DEFAULT;
 DROP TABLE IF EXISTS public.wines;
 DROP TABLE IF EXISTS public.wine_translations;
@@ -89,6 +96,8 @@ DROP TABLE IF EXISTS public.tasting_sessions;
 DROP VIEW IF EXISTS public.tasting_session_availability;
 DROP TABLE IF EXISTS public.roles;
 DROP TABLE IF EXISTS public.reservations;
+DROP SEQUENCE IF EXISTS public.registration_attempts_id_seq;
+DROP TABLE IF EXISTS public.registration_attempts;
 DROP SEQUENCE IF EXISTS public.failed_logins_id_seq;
 DROP TABLE IF EXISTS public.failed_logins;
 DROP TABLE IF EXISTS public.currencies;
@@ -144,6 +153,38 @@ CREATE SEQUENCE public.failed_logins_id_seq
 --
 
 ALTER SEQUENCE public.failed_logins_id_seq OWNED BY public.failed_logins.id;
+
+
+--
+-- Name: registration_attempts; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.registration_attempts (
+    id bigint NOT NULL,
+    email character varying(254) NOT NULL,
+    ip_address character varying(45) NOT NULL,
+    notice_sent boolean DEFAULT false NOT NULL,
+    attempted_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
+-- Name: registration_attempts_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.registration_attempts_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: registration_attempts_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.registration_attempts_id_seq OWNED BY public.registration_attempts.id;
 
 
 --
@@ -446,12 +487,19 @@ ALTER TABLE ONLY public.failed_logins ALTER COLUMN id SET DEFAULT nextval('publi
 
 
 --
+-- Name: registration_attempts id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registration_attempts ALTER COLUMN id SET DEFAULT nextval('public.registration_attempts_id_seq'::regclass);
+
+
+--
 -- Data for Name: currencies; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.currencies VALUES ('PLN', 'zł', 1.000000, 1, '2026-12-10 15:47:15.608008+00');
-INSERT INTO public.currencies VALUES ('EUR', '€', 0.235294, 2, '2026-12-10 15:47:15.608008+00');
-INSERT INTO public.currencies VALUES ('USD', '$', 0.274725, 3, '2026-12-10 15:47:15.608008+00');
+INSERT INTO public.currencies VALUES ('PLN', 'zł', 1.000000, 1, '2026-12-17 12:30:58.30531+00');
+INSERT INTO public.currencies VALUES ('EUR', '€', 0.235294, 2, '2026-12-17 12:30:58.30531+00');
+INSERT INTO public.currencies VALUES ('USD', '$', 0.274725, 3, '2026-12-17 12:30:58.30531+00');
 
 
 --
@@ -461,11 +509,17 @@ INSERT INTO public.currencies VALUES ('USD', '$', 0.274725, 3, '2026-12-10 15:47
 
 
 --
+-- Data for Name: registration_attempts; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+
+
+--
 -- Data for Name: reservations; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.reservations OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, 2, 'confirmed', '2026-12-10 15:47:15.35292+00', '2026-12-10 15:47:15.35292+00', NULL, 90.00, 'PLN', 1.000000, DEFAULT);
-INSERT INTO public.reservations OVERRIDING SYSTEM VALUE VALUES (2, 1, 4, 4, 'cancelled', '2026-12-10 15:47:15.35292+00', '2026-12-10 15:47:15.35292+00', NULL, 260.00, 'PLN', 1.000000, DEFAULT);
+INSERT INTO public.reservations OVERRIDING SYSTEM VALUE VALUES (1, 1, 1, 2, 'confirmed', '2026-12-17 12:30:58.119786+00', '2026-12-17 12:30:58.119786+00', NULL, 90.00, 'PLN', 1.000000, DEFAULT);
+INSERT INTO public.reservations OVERRIDING SYSTEM VALUE VALUES (2, 1, 4, 4, 'cancelled', '2026-12-17 12:30:58.119786+00', '2026-12-17 12:30:58.119786+00', NULL, 260.00, 'PLN', 1.000000, DEFAULT);
 
 
 --
@@ -474,7 +528,6 @@ INSERT INTO public.reservations OVERRIDING SYSTEM VALUE VALUES (2, 1, 4, 4, 'can
 
 INSERT INTO public.roles OVERRIDING SYSTEM VALUE VALUES (1, 'GUEST', 'Gość');
 INSERT INTO public.roles OVERRIDING SYSTEM VALUE VALUES (2, 'CELLAR_MASTER', 'Piwniczy');
-INSERT INTO public.roles OVERRIDING SYSTEM VALUE VALUES (3, 'WINERY_OWNER', 'Właściciel winnicy');
 INSERT INTO public.roles OVERRIDING SYSTEM VALUE VALUES (4, 'ADMIN', 'Administrator');
 
 
@@ -486,17 +539,18 @@ INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (1, 1, '2026-
 INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (2, 1, '2026-12-12 13:00:00+00', 8);
 INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (3, 2, '2026-12-06 10:00:00+00', 6);
 INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (4, 3, '2026-12-13 17:30:00+00', 12);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (6, 2, '2026-12-12 10:00:00+00', 6);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (7, 3, '2026-12-12 17:30:00+00', 12);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (8, 1, '2026-12-19 13:00:00+00', 8);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (9, 2, '2026-12-19 10:00:00+00', 6);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (10, 3, '2026-12-19 17:30:00+00', 12);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (11, 1, '2026-12-26 13:00:00+00', 8);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (12, 2, '2026-12-26 10:00:00+00', 6);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (13, 3, '2026-12-26 17:30:00+00', 12);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (14, 1, '2027-01-02 13:00:00+00', 8);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (15, 2, '2027-01-02 10:00:00+00', 6);
-INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (16, 3, '2027-01-02 17:30:00+00', 12);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (5, 1, '2026-12-19 13:00:00+00', 8);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (6, 2, '2026-12-19 10:00:00+00', 6);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (7, 3, '2026-12-19 17:30:00+00', 12);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (8, 1, '2026-12-26 13:00:00+00', 8);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (9, 2, '2026-12-26 10:00:00+00', 6);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (10, 3, '2026-12-26 17:30:00+00', 12);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (11, 1, '2027-01-02 13:00:00+00', 8);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (12, 2, '2027-01-02 10:00:00+00', 6);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (13, 3, '2027-01-02 17:30:00+00', 12);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (14, 1, '2027-01-09 13:00:00+00', 8);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (15, 2, '2027-01-09 10:00:00+00', 6);
+INSERT INTO public.tasting_sessions OVERRIDING SYSTEM VALUE VALUES (16, 3, '2027-01-09 17:30:00+00', 12);
 
 
 --
@@ -535,10 +589,10 @@ INSERT INTO public.tastings OVERRIDING SYSTEM VALUE VALUES (3, 'Kolacja w winnic
 -- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (1, 'gosc@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Gość', 1, '2026-12-10 15:47:15.347615+00', '2026-12-10 15:47:15.347615+00', false, 'pl');
-INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (2, 'piwniczy@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Piwniczy', 2, '2026-12-10 15:47:15.347615+00', '2026-12-10 15:47:15.347615+00', false, 'pl');
-INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (3, 'wlasciciel@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Właściciel', 3, '2026-12-10 15:47:15.347615+00', '2026-12-10 15:47:15.347615+00', false, 'pl');
-INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (4, 'admin@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Administrator', 4, '2026-12-10 15:47:15.387646+00', '2026-12-10 15:47:15.387646+00', false, 'pl');
+INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (4, 'admin@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Administrator', 4, '2026-12-17 12:30:58.146502+00', '2026-12-17 13:16:26.628207+00', false, 'pl');
+INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (3, 'wlasciciel@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Właściciel', 4, '2026-12-17 12:30:58.112584+00', '2026-12-17 19:17:06.263758+00', false, 'pl');
+INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (1, 'gosc@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Gość', 1, '2026-12-17 12:30:58.112584+00', '2026-12-17 19:17:07.160708+00', false, 'pl');
+INSERT INTO public.users OVERRIDING SYSTEM VALUE VALUES (2, 'piwniczy@corvo-bianco.example', '$2y$10$EuHfB8/zDyYoEh5tTBmlVev8w8rcz9Cg3Cf.nf0ZqdUpYlASrS7Nq', 'Demo Piwniczy', 2, '2026-12-17 12:30:58.112584+00', '2026-12-17 19:18:16.494463+00', false, 'pl');
 
 
 --
@@ -597,30 +651,37 @@ INSERT INTO public.wine_translations VALUES (10, 'en', NULL, 'Dry red', NULL, NU
 -- Data for Name: wines; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (1, 'Sepremento', 'red', 'Czerwone wytrawne', 'Carvanere', NULL, NULL, 'Flagowe wino posiadłości', 'Tradycyjne wino przypisane bezpośrednio do posiadłości Corvo Bianco. Ze szczepu carvanere, o wyrazistych nutach jeżyn, wiśni, śliwek i cynamonu.', 'Sepremento to wino, które nosi nazwę posiadłości i trafia do piwnicy w niewielkich, ręcznie numerowanych partiach. Carvanere, rzadki szczep Toussaint, daje mu głębię i charakter, a długie dojrzewanie w dębowych beczkach nadaje okrągłą, aksamitną strukturę.', 'Dojrzałe jeżyny, wiśnia i śliwka z dodatkiem cynamonu.', 'Soczysty, pełny, z miękkimi taninami i nutą przypraw korzennych.', 'Długi, ciepły, z posmakiem czarnych owoców.', '16–18 °C, najlepiej po pół godzinie w karafce', 'Dobrze się starzeje przez 8–10 lat od rocznika.', 165.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (2, 'Biały Wilk', 'white', 'Białe wytrawne', NULL, NULL, NULL, NULL, 'White Wolf. Świeże, rześkie wino o czystym, wytrawnym finiszu.', 'Biały Wilk to wino na każdą porę dnia: świeże, rześkie i czyste. Powstaje z owoców zbieranych wcześnie rano, a fermentacja w niskiej temperaturze zachowuje jego lekki, owocowy charakter.', 'Zielone jabłko, cytrusy i białe kwiaty.', 'Rześki, wytrawny, z żywą kwasowością i mineralnym tłem.', 'Czysty, orzeźwiający, z cytrusową nutą.', '8–10 °C', 'Najlepsze młode, w ciągu 2–3 lat od rocznika.', 110.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (3, 'Rzeźnik z Blaviken', 'red', 'Czerwone wytrawne', NULL, NULL, NULL, NULL, 'Butcher of Blaviken. Mocne, ciemne wino o zdecydowanym, wytrawnym charakterze.', 'Rzeźnik z Blaviken to ciemne, zdecydowane wino dla tych, którzy lubią wyrazisty charakter. Długa maceracja nadaje mu intensywną barwę i mocną strukturę.', 'Czarna porzeczka, skóra i dym, z nutą pieprzu.', 'Pełny, mocny, z wyraźnymi taninami i wytrawnym charakterem.', 'Długi, lekko pieprzny.', '17–19 °C', 'Dojrzewa 5–7 lat od rocznika.', 105.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (4, 'Geralt z Rivii', 'red', 'Czerwone wytrawne', NULL, NULL, NULL, NULL, 'Geralt of Rivia. Dojrzałe czerwone wino o głębokim smaku i długim posmaku.', 'Geralt z Rivii to dojrzałe czerwone wino o głębokim smaku. Leżakuje długo, dzięki czemu jest zrównoważone, a jego posmak zostaje na długo po ostatnim łyku.', 'Wiśnia, suszona śliwka, wanilia i nuty dębu.', 'Głęboki, gładki, z dobrze ułożonymi taninami.', 'Bardzo długi, z nutą wanilii i przypraw.', '16–18 °C', 'Dojrzewa 6–8 lat od rocznika.', 120.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (5, 'Reserve Chardonnay', 'white', 'Białe wytrawne', NULL, 2021, 12.8, 'Złoty medal', 'Ciepła brioszka, krzemień i skórka cytryny, z solną czystością wapiennej gleby.', 'Winogrona na Reserve Chardonnay rosną na wapiennych zboczach winnicy. Część wina dojrzewa w beczkach, dzięki czemu zyskuje kremową fakturę, a kwasowość i mineralność zostają zachowane.', 'Ciepła brioszka, krzemień i skórka cytryny.', 'Kremowy, a zarazem świeży, z solną mineralnością.', 'Długi, czysty, cytrusowy.', '10–12 °C', 'Dobrze się starzeje przez 4–6 lat.', 98.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (6, 'Grand Cru Pinot Noir', 'red', 'Czerwone wytrawne', NULL, 2020, 13.5, '97 pkt', 'Dzika czarna wiśnia, trufla i aksamitny finisz po dojrzewaniu w dębowej beczce.', 'Grand Cru Pinot Noir powstaje z najlepszych winogron z najstarszych krzewów. Dojrzewa w dębowej beczce, co nadaje mu aksamitny finisz i elegancką złożoność.', 'Dzika czarna wiśnia, trufla i leśne runo.', 'Jedwabisty, elegancki, z delikatnymi taninami.', 'Długi, aksamitny, z nutą dębu.', '15–17 °C', 'Dojrzewa 8–12 lat od rocznika.', 145.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (7, 'Late Harvest Riesling', 'white', 'Białe słodkie', NULL, 2021, 8.5, '94 pkt', 'Kandyzowana bergamotka, miód akacjowy i szafran, równoważone krystaliczną kwasowością.', 'Late Harvest Riesling powstaje z owoców zbieranych późno, gdy są już bardzo dojrzałe i słodkie. Wysoka kwasowość równoważy słodycz, więc wino pozostaje lekkie.', 'Kandyzowana bergamotka, miód akacjowy i szafran.', 'Słodki, ale rześki, z krystaliczną kwasowością.', 'Długi, miodowy.', '6–8 °C', 'Może leżakować 10 lat i dłużej.', 112.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (8, 'Rosé de Toussaint', 'rose', 'Różowe wytrawne', NULL, 2023, 12.0, NULL, 'Truskawka, grejpfrut i świeże zioła; lekkie wino na ciepłe popołudnie w ogrodzie.', 'Rosé de Toussaint to lekkie wino na ciepłe popołudnie w ogrodzie. Krótki kontakt moszczu ze skórkami nadaje mu delikatną różową barwę i świeży charakter.', 'Truskawka, grejpfrut i świeże zioła.', 'Lekki, rześki, wytrawny.', 'Krótki, owocowy i czysty.', '8–10 °C', 'Najlepsze w ciągu 2 lat od rocznika.', 72.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (9, 'Cuvée Brut', 'sparkling', 'Musujące brut', NULL, 2019, 12.5, 'Srebrny medal', 'Drobna perlistość, zielone jabłko i chrupiąca skórka chleba z długiego leżakowania.', 'Cuvée Brut długo leży na osadzie, co daje mu drobną, trwałą perlistość i smak świeżo upieczonego chleba. Dobrze sprawdza się na uroczyste okazje.', 'Zielone jabłko, skórka chleba i nuty migdałów.', 'Wytrawne, z drobną perlistością i żywą kwasowością.', 'Czysty, chrupiący, długi.', '6–8 °C, w wąskim kieliszku', 'Dobrze się starzeje przez 3–5 lat.', 128.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
-INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (10, 'Cellar Master Merlot', 'red', 'Czerwone wytrawne', NULL, 2020, 13.8, NULL, 'Śliwka, czarna porzeczka i nuty kakao; miękkie taniny, dobre do dłuższego leżakowania.', 'Cellar Master Merlot to wino wybrane przez piwniczego jako najlepsze do dłuższego leżakowania. Jest miękkie i okrągłe, a ma dość struktury, by dojrzewać latami.', 'Śliwka, czarna porzeczka i kakao.', 'Okrągły i soczysty, z miękkimi taninami.', 'Średnio długi, czekoladowy.', '16–18 °C', 'Dojrzewa 6–8 lat od rocznika.', 89.00, '2026-12-10 15:47:15.349046+00', '2026-12-10 15:47:15.349046+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (1, 'Sepremento', 'red', 'Czerwone wytrawne', 'Carvanere', NULL, NULL, 'Flagowe wino posiadłości', 'Tradycyjne wino przypisane bezpośrednio do posiadłości Corvo Bianco. Ze szczepu carvanere, o wyrazistych nutach jeżyn, wiśni, śliwek i cynamonu.', 'Sepremento to wino, które nosi nazwę posiadłości i trafia do piwnicy w niewielkich, ręcznie numerowanych partiach. Carvanere, rzadki szczep Toussaint, daje mu głębię i charakter, a długie dojrzewanie w dębowych beczkach nadaje okrągłą, aksamitną strukturę.', 'Dojrzałe jeżyny, wiśnia i śliwka z dodatkiem cynamonu.', 'Soczysty, pełny, z miękkimi taninami i nutą przypraw korzennych.', 'Długi, ciepły, z posmakiem czarnych owoców.', '16–18 °C, najlepiej po pół godzinie w karafce', 'Dobrze się starzeje przez 8–10 lat od rocznika.', 165.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (2, 'Biały Wilk', 'white', 'Białe wytrawne', NULL, NULL, NULL, NULL, 'White Wolf. Świeże, rześkie wino o czystym, wytrawnym finiszu.', 'Biały Wilk to wino na każdą porę dnia: świeże, rześkie i czyste. Powstaje z owoców zbieranych wcześnie rano, a fermentacja w niskiej temperaturze zachowuje jego lekki, owocowy charakter.', 'Zielone jabłko, cytrusy i białe kwiaty.', 'Rześki, wytrawny, z żywą kwasowością i mineralnym tłem.', 'Czysty, orzeźwiający, z cytrusową nutą.', '8–10 °C', 'Najlepsze młode, w ciągu 2–3 lat od rocznika.', 110.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (3, 'Rzeźnik z Blaviken', 'red', 'Czerwone wytrawne', NULL, NULL, NULL, NULL, 'Butcher of Blaviken. Mocne, ciemne wino o zdecydowanym, wytrawnym charakterze.', 'Rzeźnik z Blaviken to ciemne, zdecydowane wino dla tych, którzy lubią wyrazisty charakter. Długa maceracja nadaje mu intensywną barwę i mocną strukturę.', 'Czarna porzeczka, skóra i dym, z nutą pieprzu.', 'Pełny, mocny, z wyraźnymi taninami i wytrawnym charakterem.', 'Długi, lekko pieprzny.', '17–19 °C', 'Dojrzewa 5–7 lat od rocznika.', 105.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (4, 'Geralt z Rivii', 'red', 'Czerwone wytrawne', NULL, NULL, NULL, NULL, 'Geralt of Rivia. Dojrzałe czerwone wino o głębokim smaku i długim posmaku.', 'Geralt z Rivii to dojrzałe czerwone wino o głębokim smaku. Leżakuje długo, dzięki czemu jest zrównoważone, a jego posmak zostaje na długo po ostatnim łyku.', 'Wiśnia, suszona śliwka, wanilia i nuty dębu.', 'Głęboki, gładki, z dobrze ułożonymi taninami.', 'Bardzo długi, z nutą wanilii i przypraw.', '16–18 °C', 'Dojrzewa 6–8 lat od rocznika.', 120.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (5, 'Reserve Chardonnay', 'white', 'Białe wytrawne', NULL, 2021, 12.8, 'Złoty medal', 'Ciepła brioszka, krzemień i skórka cytryny, z solną czystością wapiennej gleby.', 'Winogrona na Reserve Chardonnay rosną na wapiennych zboczach winnicy. Część wina dojrzewa w beczkach, dzięki czemu zyskuje kremową fakturę, a kwasowość i mineralność zostają zachowane.', 'Ciepła brioszka, krzemień i skórka cytryny.', 'Kremowy, a zarazem świeży, z solną mineralnością.', 'Długi, czysty, cytrusowy.', '10–12 °C', 'Dobrze się starzeje przez 4–6 lat.', 98.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (6, 'Grand Cru Pinot Noir', 'red', 'Czerwone wytrawne', NULL, 2020, 13.5, '97 pkt', 'Dzika czarna wiśnia, trufla i aksamitny finisz po dojrzewaniu w dębowej beczce.', 'Grand Cru Pinot Noir powstaje z najlepszych winogron z najstarszych krzewów. Dojrzewa w dębowej beczce, co nadaje mu aksamitny finisz i elegancką złożoność.', 'Dzika czarna wiśnia, trufla i leśne runo.', 'Jedwabisty, elegancki, z delikatnymi taninami.', 'Długi, aksamitny, z nutą dębu.', '15–17 °C', 'Dojrzewa 8–12 lat od rocznika.', 145.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (7, 'Late Harvest Riesling', 'white', 'Białe słodkie', NULL, 2021, 8.5, '94 pkt', 'Kandyzowana bergamotka, miód akacjowy i szafran, równoważone krystaliczną kwasowością.', 'Late Harvest Riesling powstaje z owoców zbieranych późno, gdy są już bardzo dojrzałe i słodkie. Wysoka kwasowość równoważy słodycz, więc wino pozostaje lekkie.', 'Kandyzowana bergamotka, miód akacjowy i szafran.', 'Słodki, ale rześki, z krystaliczną kwasowością.', 'Długi, miodowy.', '6–8 °C', 'Może leżakować 10 lat i dłużej.', 112.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (8, 'Rosé de Toussaint', 'rose', 'Różowe wytrawne', NULL, 2023, 12.0, NULL, 'Truskawka, grejpfrut i świeże zioła; lekkie wino na ciepłe popołudnie w ogrodzie.', 'Rosé de Toussaint to lekkie wino na ciepłe popołudnie w ogrodzie. Krótki kontakt moszczu ze skórkami nadaje mu delikatną różową barwę i świeży charakter.', 'Truskawka, grejpfrut i świeże zioła.', 'Lekki, rześki, wytrawny.', 'Krótki, owocowy i czysty.', '8–10 °C', 'Najlepsze w ciągu 2 lat od rocznika.', 72.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (9, 'Cuvée Brut', 'sparkling', 'Musujące brut', NULL, 2019, 12.5, 'Srebrny medal', 'Drobna perlistość, zielone jabłko i chrupiąca skórka chleba z długiego leżakowania.', 'Cuvée Brut długo leży na osadzie, co daje mu drobną, trwałą perlistość i smak świeżo upieczonego chleba. Dobrze sprawdza się na uroczyste okazje.', 'Zielone jabłko, skórka chleba i nuty migdałów.', 'Wytrawne, z drobną perlistością i żywą kwasowością.', 'Czysty, chrupiący, długi.', '6–8 °C, w wąskim kieliszku', 'Dobrze się starzeje przez 3–5 lat.', 128.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
+INSERT INTO public.wines OVERRIDING SYSTEM VALUE VALUES (10, 'Cellar Master Merlot', 'red', 'Czerwone wytrawne', NULL, 2020, 13.8, NULL, 'Śliwka, czarna porzeczka i nuty kakao; miękkie taniny, dobre do dłuższego leżakowania.', 'Cellar Master Merlot to wino wybrane przez piwniczego jako najlepsze do dłuższego leżakowania. Jest miękkie i okrągłe, a ma dość struktury, by dojrzewać latami.', 'Śliwka, czarna porzeczka i kakao.', 'Okrągły i soczysty, z miękkimi taninami.', 'Średnio długi, czekoladowy.', '16–18 °C', 'Dojrzewa 6–8 lat od rocznika.', 89.00, '2026-12-17 12:30:58.114276+00', '2026-12-17 12:30:58.114276+00', NULL);
 
 
 --
 -- Name: failed_logins_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.failed_logins_id_seq', 1, false);
+SELECT pg_catalog.setval('public.failed_logins_id_seq', 233, true);
+
+
+--
+-- Name: registration_attempts_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
+--
+
+SELECT pg_catalog.setval('public.registration_attempts_id_seq', 26, true);
 
 
 --
 -- Name: reservations_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.reservations_id_seq', 2, true);
+SELECT pg_catalog.setval('public.reservations_id_seq', 13, true);
 
 
 --
@@ -634,7 +695,7 @@ SELECT pg_catalog.setval('public.roles_id_seq', 4, true);
 -- Name: tasting_sessions_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.tasting_sessions_id_seq', 16, true);
+SELECT pg_catalog.setval('public.tasting_sessions_id_seq', 20, true);
 
 
 --
@@ -648,21 +709,21 @@ SELECT pg_catalog.setval('public.tastings_id_seq', 3, true);
 -- Name: users_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.users_id_seq', 4, true);
+SELECT pg_catalog.setval('public.users_id_seq', 50, true);
 
 
 --
 -- Name: wine_pairings_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.wine_pairings_id_seq', 30, true);
+SELECT pg_catalog.setval('public.wine_pairings_id_seq', 43, true);
 
 
 --
 -- Name: wines_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public.wines_id_seq', 10, true);
+SELECT pg_catalog.setval('public.wines_id_seq', 25, true);
 
 
 --
@@ -679,6 +740,14 @@ ALTER TABLE ONLY public.currencies
 
 ALTER TABLE ONLY public.failed_logins
     ADD CONSTRAINT failed_logins_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: registration_attempts registration_attempts_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.registration_attempts
+    ADD CONSTRAINT registration_attempts_pkey PRIMARY KEY (id);
 
 
 --
@@ -832,6 +901,20 @@ CREATE INDEX failed_logins_ip_idx ON public.failed_logins USING btree (ip_addres
 
 
 --
+-- Name: registration_attempts_ip_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX registration_attempts_ip_idx ON public.registration_attempts USING btree (ip_address, attempted_at DESC);
+
+
+--
+-- Name: registration_attempts_notice_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX registration_attempts_notice_idx ON public.registration_attempts USING btree (email, attempted_at DESC) WHERE notice_sent;
+
+
+--
 -- Name: reservations_pending_reminder_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -871,13 +954,6 @@ CREATE INDEX tasting_wines_wine_id_idx ON public.tasting_wines USING btree (wine
 --
 
 CREATE INDEX users_role_id_idx ON public.users USING btree (role_id);
-
-
---
--- Name: users_single_owner_idx; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX users_single_owner_idx ON public.users USING btree (role_id) WHERE (role_id = 3);
 
 
 --
@@ -990,4 +1066,5 @@ ALTER TABLE ONLY public.wine_translations
 -- PostgreSQL database dump complete
 --
 
+\unrestrict JmgmEhWwVpluiAmXfzSxKXV54239Mgiw8NczUmwQJkEyRUCawmCWCayG5QNncV0
 

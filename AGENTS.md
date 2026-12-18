@@ -10,8 +10,7 @@ Role użytkowników (enum `App\Model\Role`, uprawnienia w `Role::permissions()`)
 
 - `GUEST` — gość: przegląda ofertę, a po zalogowaniu rezerwuje i anuluje miejsca na degustacje (`POST /api/reservations`, `DELETE /api/reservations/{id}`; to czynność każdego zalogowanego użytkownika, nie osobne uprawnienie),
 - `CELLAR_MASTER` — piwniczy: dodaje i edytuje wina (`Permission::ManageWines`),
-- `ADMIN` — administrator (może być wielu): jak piwniczy, a dodatkowo usuwa wina (`Permission::DeleteWines`) i zarządza kontami zwykłych użytkowników (`Permission::ManageUsers`),
-- `WINERY_OWNER` — właściciel winnicy (jedna osoba, pilnuje tego indeks w bazie): wszystko, co administrator, a do tego zarządza administratorami (`Permission::ManageAdmins`): nadaje i odbiera rolę `ADMIN`, blokuje i usuwa ich konta.
+- `ADMIN` — administrator (może być wielu): jak piwniczy, a dodatkowo usuwa wina (`Permission::DeleteWines`) i zarządza wszystkimi kontami, także innych administratorów (`Permission::ManageUsers`): blokuje, usuwa i nadaje role. Własnego konta nie zablokuje, nie usunie ani nie zdegraduje (`UserAdminService`), więc zawsze zostaje co najmniej jeden administrator. Dawna rola `WINERY_OWNER` została połączona z `ADMIN` (`database/12-merge-owner-into-admin.sql`); nie przywracaj jej.
 
 Aktualnie aplikacja obsługuje:
 
@@ -21,42 +20,52 @@ Aktualnie aplikacja obsługuje:
 - dodawanie, edycję i usuwanie win (`WineManagementController`, trasy `/wines/new`, `/wines/{id}/edit`, `POST /wines`, `POST /wines/{id}/edit`, `POST /wines/{id}/delete`) z walidacją, uprawnieniami ról i komunikatami po przekierowaniu (`flash()`),
 - strony błędów 400, 401, 403, 404 i 500 (`ErrorController::show`, widok `error.html.php`); router rzuca `NotFoundException`, a front controller zamienia `HttpException` (w tym `UnauthorizedException` i `ForbiddenException`) na stronę błędu,
 - walidację formularzy po stronie serwera (`App\Service\Validator`, komunikaty w `config/content.php` pod kluczem `validation`); reguły pól są zapisane tekstem (`'max_length:254'`) w jednym miejscu i trafiają zarówno do `Validator::withRules()`, jak i do atrybutu `data-rules`,
-- JavaScript (Lab 10) w `public/js/app.js` i `public/js/modules/`: walidacja formularzy w przeglądarce (te same reguły co serwer), pokazywanie błędów w DOM, przycisk „Pokaż hasło”, licznik znaków i wyszukiwarka win; teksty dla JS są w `config/content.php` (sekcje `validation`, `forms`, `js`, a w panelu użytkowników także `admin` i `roles`), a bez JS strona działa jak wcześniej,
-- panel użytkowników (Lab 11) pod `/admin/users` (`AdminController`, `public/js/users.js`) i API JSON (`UserApiController`: `GET /api/users`, `DELETE /api/users/{id}`, `PATCH /api/users/{id}/block`, `PATCH /api/users/{id}/role`) z blokowaniem kont (`users.is_blocked`), tokenem CSRF w nagłówku `X-CSRF-Token` i regułami w `App\Service\UserAdminService`; błędy pod `/api/` są w JSON (`ErrorController::showJson`, teksty w `api_errors`).
+- JavaScript w `public/js/app.js` i `public/js/modules/`: walidacja formularzy w przeglądarce (te same reguły co serwer), pokazywanie błędów w DOM, przycisk „Pokaż hasło”, licznik znaków i wyszukiwarka win; teksty dla JS są w `config/content.php` (sekcje `validation`, `forms`, `js`, a w panelu użytkowników także `admin` i `roles`), a bez JS strona działa jak wcześniej,
+- panel użytkowników pod `/admin/users` (`AdminController`, `public/js/users.js`) i API JSON (`UserApiController`: `GET /api/users`, `DELETE /api/users/{id}`, `PATCH /api/users/{id}/block`, `PATCH /api/users/{id}/role`) z blokowaniem kont (`users.is_blocked`), tokenem CSRF w nagłówku `X-CSRF-Token` i regułami w `App\Service\UserAdminService`; błędy pod `/api/` są w JSON (`ErrorController::showJson`, teksty w `api_errors`).
 - rezerwacje degustacji na `/tastings` (`public/js/reservations.js`, `ReservationApiController`: `GET /api/tasting-sessions`, `POST /api/reservations`, `DELETE /api/reservations/{id}`): rezerwacja działa tylko z JavaScriptem, zapis idzie w transakcji z `SELECT ... FOR UPDATE` na wierszu terminu (`PostgresReservationRepository::book`), błędy biznesowe to `ReservationException` z powodem mapowanym na kod HTTP w kontrolerze; nie liczymy miejsc w PHP ani w innym zapytaniu niż widok `tasting_session_availability`.
-- zabezpieczenia z Lab 12 (Security Bingo A1–E5; tabela dowodów jest w README, sekcja „Bezpieczeństwo (Lab 12)”): HTTPS (nginx z certyfikatem samopodpisanym, przekierowanie z HTTP, `FORCE_HTTPS`, `AppController::requireSecureConnection()`), limit prób logowania (`App\Service\LoginThrottle`: 5 błędów na parę e-mail+IP albo 20 na IP w 15 minut, odpowiedź 429 z `Retry-After`), dziennik nieudanych logowań bez haseł (tabela `failed_logins`, `PostgresFailedLoginRepository`, linia `[security]` w logu), singleton `PostgresUserRepository::instance()` na wspólnym połączeniu `Database::shared()` oraz skrót hasła pobierany tylko przy logowaniu (`findByEmail`, `create`).
-- poczta, upload i CRON z Lab 13 (opis w README, sekcja „Poczta, upload i CRON (Lab 13)”): e-mail powitalny po rejestracji przez PHPMailera (`App\Service\MailService`, ustawienia `config/mail.php` ze zmiennych `MAIL_*`, `MailException` łapany w `SecurityController`, wynik w adresie `?mail=sent|failed`, lokalnie Mailpit), upload zdjęcia wina (`App\Service\ImageUploader`: limit 2 MB, prawdziwy MIME przez `finfo`, rozszerzenie, losowa nazwa, zapis w `public/uploads/wines/`, w bazie tylko `wines.image_path`; nginx serwuje `uploads/` wyłącznie statycznie) oraz zadanie CRON (`bin/send-tasting-reminders.php`, `TastingReminderJob`, `docker/cron/crontab`, kontener `cron`; kolumna `reservations.reminder_sent_at` chroni przed podwójną wysyłką). Konfiguracja wyłącznie w `.env` (wzór `.env.example`), nigdy w kodzie.
+- zabezpieczenia (Security Bingo A1–E5; tabela dowodów jest w README, sekcja „Bezpieczeństwo — Security Bingo”): HTTPS (nginx z certyfikatem samopodpisanym, przekierowanie z HTTP na adres z `APP_URL`, nigdy z nagłówka `Host`, `FORCE_HTTPS`, `AppController::requireSecureConnection()`), nagłówki `Content-Security-Policy` (bez skryptów inline: motyw przed renderem ustawia `public/js/theme-init.js`) i `Permissions-Policy` w `docker/nginx/app-common.conf`, limit rejestracji (`App\Service\RegistrationThrottle`, tabela `registration_attempts`: 5 prób z IP na godzinę, najwyżej jedna wiadomość do właściciela zajętego adresu na godzinę), stały skrót `AuthService::DUMMY_HASH` dla nieistniejących kont (ten sam czas logowania), odrzucanie tekstu spoza UTF-8 w `AppController::postString()` (400), limit prób logowania (`App\Service\LoginThrottle`: 5 błędów na parę e-mail+IP albo 20 na IP w 15 minut, odpowiedź 429 z `Retry-After`), dziennik nieudanych logowań bez haseł (tabela `failed_logins`, `PostgresFailedLoginRepository`, linia `[security]` w logu), singleton `PostgresUserRepository::instance()` na wspólnym połączeniu `Database::shared()` oraz skrót hasła pobierany tylko przy logowaniu (`findByEmail`, `create`).
+- pocztę, upload i CRON (opis w README, sekcja „Poczta, upload i CRON”): e-mail powitalny po rejestracji przez PHPMailera (`App\Service\MailService`, ustawienia `config/mail.php` ze zmiennych `MAIL_*`, `MailException` łapany w `SecurityController`, wynik w adresie `?mail=sent|failed`, lokalnie Mailpit), upload zdjęcia wina (`App\Service\ImageUploader`: limit 2 MB, prawdziwy MIME przez `finfo`, rozszerzenie, losowa nazwa, zapis w `public/uploads/wines/`, w bazie tylko `wines.image_path`; nginx serwuje `uploads/` wyłącznie statycznie) oraz zadanie CRON (`bin/send-tasting-reminders.php`, `TastingReminderJob`, `docker/cron/crontab`, kontener `cron`; kolumna `reservations.reminder_sent_at` chroni przed podwójną wysyłką). Konfiguracja wyłącznie w `.env` (wzór `.env.example`), nigdy w kodzie.
+- dwa języki PL/EN (`LanguageController`, trasa `/language/{code}`, `App\Service\Locale`, katalogi `config/content.php` i `config/content.en.php` — angielski zawiera tylko to, co się różni; nazwy i opisy win oraz degustacji w tabelach `wine_translations` i `tasting_translations`, język konta w `users.locale`; formularz wina w języku innym niż polski edytuje tłumaczenie, a pola wspólne zapisuje w `wines`), ceny w PLN, EUR i USD (`CurrencyController`, trasa `/currency/{code}`, `App\Service\CurrencyContext`, tabela `currencies`, migawka ceny i kursu w `reservations`), stronę `/about` (`AboutController`), testy jednostkowe PHPUnit w `tests/`, raport WCAG i eksport bazy `database/export/vinokeep-export.sql` (opis w README).
 
-Baza PostgreSQL jest podłączona dla win (`wines`, `wine_pairings`), degustacji (`tastings`, `tasting_wines`, `tasting_sessions`; wolne miejsca czyta widok `tasting_session_availability`), rezerwacji (`reservations` przez `PostgresReservationRepository`) i kont (`users`, `roles` przez `PostgresUserRepository`). Edycji treści w panelu jeszcze nie ma — nie opisuj jej jako istniejącej.
+Baza PostgreSQL jest podłączona dla win (`wines`, `wine_pairings`, `wine_translations`), degustacji (`tastings`, `tasting_wines`, `tasting_sessions`, `tasting_translations`; wolne miejsca czyta widok `tasting_session_availability`), rezerwacji (`reservations` przez `PostgresReservationRepository`), walut (`currencies`), kont (`users`, `roles` przez `PostgresUserRepository`) oraz dzienników nieudanych logowań (`failed_logins`) i prób rejestracji (`registration_attempts`). Edycji treści w panelu jeszcze nie ma — nie opisuj jej jako istniejącej. Nie opisuj też wdrożenia na serwer jako wykonanego — jest planowane.
 
 ## Stack technologiczny
 
 - PHP 8.3 z `declare(strict_types=1)`
-- Composer i autoloading PSR-4
-- Nginx jako serwer HTTP
+- Composer i autoloading PSR-4; zależności: PHPMailer (produkcyjna) i PHPUnit 11 (deweloperska)
+- PostgreSQL przez PDO (`pdo_pgsql`)
+- Nginx jako serwer HTTP (HTTPS z certyfikatem samopodpisanym)
 - PHP-FPM do wykonywania kodu PHP
-- Docker oraz Docker Compose
-- HTML i CSS bez frameworka frontendowego
+- Docker oraz Docker Compose (usługi: `server`, `php`, `db`, `cron`, `mailpit`, `pgadmin-wdpai`)
+- HTML, CSS i JavaScript (moduły ES) bez frameworka frontendowego
 
 ## Struktura katalogów
 
 ```text
 .
-├── bin/                       # skrypty CLI: demo-wines-crud.php, demo-repositories.php, demo-auth.php, demo-security.php (uruchamiane w kontenerze php) oraz send-tasting-reminders.php (zadanie CRON z Lab 13)
+├── bin/                       # skrypty CLI: demo-wines-crud.php, demo-repositories.php, demo-auth.php, demo-security.php (uruchamiane w kontenerze php) oraz send-tasting-reminders.php (zadanie CRON)
 ├── config/                    # content.php i content.en.php (teksty i dane marki po polsku i angielsku), database.php (połączenie z bazą ze zmiennych środowiskowych), mail.php (SMTP i nadawca ze zmiennych MAIL_*)
-├── database/                  # skrypty SQL: 01-schema, 02-indexes, 03-seed, 04-user-administration, 05-tasting-availability, 06-login-security, 07-wine-photos, 08-reservation-reminders (wykonywane raz przy pierwszym starcie bazy; 04–08 można też uruchomić na istniejącej bazie)
+├── database/                  # skrypty SQL: 01-schema, 02-indexes, 03-seed, 04-user-administration, 05-tasting-availability, 06-login-security, 07-wine-photos, 08-reservation-reminders, 09-translations, 10-currencies, 11-registration-limit, 12-merge-owner-into-admin (wykonywane raz przy pierwszym starcie bazy; 04–12 można też uruchomić na istniejącej bazie, 05 dopisuje terminy na najbliższe soboty)
+│   └── export/                # vinokeep-export.sql — pełny eksport bazy (pg_dump), nie wykonuje się przy starcie
+├── docs/screenshots/          # zrzuty ekranu do README (telefon i komputer, raport Lighthouse)
 ├── docker/
 │   ├── db/                    # obraz PostgreSQL
-│   ├── cron/                  # crontab i start.sh kontenera cron (zadania cykliczne, Lab 13)
+│   ├── cron/                  # crontab i start.sh kontenera cron (zadania cykliczne)
 │   ├── nginx/                 # obraz i konfiguracja Nginx
 │   └── php/                   # obraz PHP-FPM, rozszerzenia PHP i Composer
 ├── public/                    # jedyny publicznie dostępny katalog
 │   ├── uploads/wines/         # zdjęcia win wgrane z formularza (poza gitem, w repozytorium tylko .gitkeep)
 │   ├── css/style.css          # globalne style i zmienne projektu
-│   ├── js/                    # app.js (moduły ES z modules/), users.js (panel użytkowników), reservations.js (rezerwacje na /tastings), theme.js
+│   ├── js/                    # app.js (moduły ES z modules/, m.in. mobile-menu.js), users.js (panel użytkowników), reservations.js (rezerwacje na /tastings), theme.js, theme-init.js (motyw przed renderem, bez skryptu inline)
 │   ├── index.php              # front controller i definicje tras
 │   └── views/                 # szablony HTML (*.html.php)
+│       ├── layout.html.php    # wspólny szkielet: head, nagłówek, stopka, teksty dla JS i skrypty
+│       ├── partials/          # head, header, footer, csrf-field, form-field, form-errors, form-alert, wine-card i inne części wspólne
 │       ├── home.html.php      # strona główna
+│       ├── wines.html.php     # katalog win
+│       ├── wine.html.php      # strona jednego wina
+│       ├── tastings.html.php  # degustacje i rezerwacje (rezerwacje obsługuje js/reservations.js)
+│       ├── about.html.php     # o winnicy
 │       ├── login.html.php     # logowanie
 │       ├── register.html.php  # rejestracja
 │       ├── account.html.php   # konto zalogowanego użytkownika
@@ -64,18 +73,20 @@ Baza PostgreSQL jest podłączona dla win (`wines`, `wine_pairings`), degustacji
 │       ├── wine-form.html.php # formularz dodawania i edycji wina
 │       └── error.html.php     # błędy 400, 401, 403, 404, 500
 ├── src/
-│   ├── controllers/           # App\Controller\* (AppController, Default, Security, Error itd.)
-│   ├── Exception/             # App\Exception\* — HttpException, BadRequest/Unauthorized/Forbidden/NotFoundException, EmailAlreadyUsed/DuplicateWineException
+│   ├── controllers/           # App\Controller\* — AppController oraz Default, Wine, WineManagement, Tasting, About, Security, Account, Admin, UserApi, ReservationApi, Language, Currency, Error
+│   ├── Exception/             # App\Exception\* — HttpException, BadRequest/Unauthorized/Forbidden/NotFoundException, ApiException, ReservationException, UploadException, MailException, AccountBlockedException, EmailAlreadyUsed/DuplicateWineException
 │   ├── Dto/                   # App\Dto\* — WineData (DTO do zapisu)
-│   ├── Model/                 # App\Model\* — Wine, User, Tasting, TastingSession, TastedWine, Email (Value Object), Role i Permission (enumy)
+│   ├── Model/                 # App\Model\* — Wine, User, Tasting, TastingSession, Reservation, TastingReminder, TastedWine, Currency, Email (Value Object), Role i Permission (enumy)
 │   ├── Database.php           # App\Database — jedyne miejsce tworzące połączenie PDO
-│   ├── Repository/            # App\Repository\* — interfejsy i implementacje PostgreSQL: Wine, User, Tasting, Reservation
-│   ├── Service/               # App\Service\* — SiteContent, Locale, Formatter, Validator, Session, AuthService
+│   ├── Repository/            # App\Repository\* — interfejsy i implementacje PostgreSQL: Wine, User, Tasting, Reservation, Reminder, FailedLogin, RegistrationAttempt, Currency
+│   ├── Service/               # App\Service\* — SiteContent, Locale, CurrencyContext, PreferenceCookie, Formatter, Validator, Session, AuthService, LoginThrottle, RegistrationThrottle, UserAdminService, MailService, MailConfig, ImageUploader, TastingReminderJob
 │   └── Routing.php            # App\Routing — rejestracja i obsługa tras
-├── AGENTS.MD                  # ten plik
+├── tests/                     # testy jednostkowe PHPUnit (Model, Service, Support; bootstrap.php), konfiguracja w phpunit.xml
+├── AGENTS.md                  # ten plik
 ├── README.md                  # opis projektu dla ludzi
-├── composer.json              # konfiguracja autoloadingu
-└── docker-compose.yaml        # usługi: server, php, db, mailpit, pgadmin-wdpai
+├── composer.json              # autoloading i zależności (PHPMailer, PHPUnit jako require-dev)
+├── phpunit.xml                # konfiguracja testów
+└── docker-compose.yaml        # usługi: server, php, db, cron, mailpit, pgadmin-wdpai
 ```
 
 Usługi Docker Compose:
@@ -83,10 +94,11 @@ Usługi Docker Compose:
 | Usługa | Rola | Port na hoście |
 |---|---|---|
 | `server` | Nginx, document root `public/`, HTTPS z certyfikatem samopodpisanym | `8080` (przekierowanie na HTTPS), `8443` (HTTPS) |
-| `php` | PHP-FPM z Xdebugiem (przy starcie wykonuje `composer dump-autoload`) | Xdebug: `9003` (połączenie z IDE) |
+| `php` | PHP-FPM z Xdebugiem (przy starcie wykonuje `composer install --no-dev`, a bez sieci tylko `composer dump-autoload`) | Xdebug: `9003` (połączenie z IDE) |
 | `db` | PostgreSQL (z healthcheckiem; kod PHP łączy się przez `db:5432`, a `5433` jest dla klientów na hoście) | `POSTGRES_PORT` (domyślnie `5433`) |
+| `cron` | ten sam obraz co `php`; `crond` uruchamia co godzinę `bin/send-tasting-reminders.php` według `docker/cron/crontab` | brak |
 | `mailpit` | podgląd wysyłanych e-maili (dev) | `MAILPIT_PORT` (domyślnie `8025`) |
-| `pgadmin-wdpai` | panel administracyjny bazy | `PGADMIN_PORT` (domyślnie `5050`) |
+| `pgadmin-wdpai` | panel administracyjny bazy (nazwa kontenera z `PGADMIN_CONTAINER_NAME`, domyślnie `pg-admin`) | `PGADMIN_PORT` (domyślnie `5050`) |
 
 Nie umieszczaj logiki aplikacji ani danych wrażliwych w `public/`. Ten katalog jest document rootem Nginx i służy tylko jako punkt wejścia oraz miejsce na widoki i zasoby publiczne.
 
@@ -152,7 +164,7 @@ Po dodaniu lub przeniesieniu klas odśwież autoloader poleceniem `composer dump
 
 ### View
 
-Widoki znajdują się w `public/views/` i mają nazwy `*.html.php`. `AppController::render()` przekazuje do nich dane jako zmienne przy użyciu `extract(..., EXTR_SKIP)`. Każdy widok ma własny `<head>` i wspólny schemat: `header` z nawigacją, `main`, `footer`.
+Widoki znajdują się w `public/views/` i mają nazwy `*.html.php`. `AppController::render()` przekazuje do nich dane jako zmienne przy użyciu `extract(..., EXTR_SKIP)`. Widok strony zawiera tylko swój `<main>`, a `render(..., true)` otacza go wspólnym `layout.html.php` (`<head>` z `partials/head.html.php`, `header` z nawigacją, `footer`, teksty dla JavaScriptu i skrypty). Części powtarzające się w wielu widokach trzymaj w `public/views/partials/`.
 
 Widoki odpowiadają za prezentację. Dozwolone są w nich proste instrukcje warunkowe i pętle, ale nie logika biznesowa, dostęp do bazy ani obsługa routingu.
 
@@ -189,6 +201,7 @@ Cały wygląd mieści się w jednym arkuszu `public/css/style.css`, zgodnym z sy
 - Nie dodawaj frameworka ani dużej biblioteki bez wyraźnej potrzeby i zgody użytkownika.
 - Sekrety umieszczaj w `.env`; nigdy nie commituj haseł, tokenów ani danych dostępowych. Nowa zmienna środowiskowa trafia też do `.env.example` (bez prawdziwej wartości) i do README.
 - Hasła przechowuj wyłącznie jako `password_hash()`, sprawdzaj przez `password_verify()` i nigdy ich nie loguj ani nie odsyłaj do widoku; rolę nowego konta ustawia serwer (`GUEST`), nie formularz.
+- Nie dodawaj skryptów ani stylów inline (`<script>…</script>`, atrybuty `on*=`, `style=`): nagłówek Content-Security-Policy je blokuje; kod JavaScriptu trafia do plików w `public/js/`.
 - Repozytoria użytkowników i połączenie z bazą bierz przez `PostgresUserRepository::instance()` i `Database::shared()`, a nie przez `new Database()`; skrót hasła pobiera tylko `findByEmail()` (logowanie).
 - Do logów i dziennika nie przekazuj haseł, tokenów ani całych tablic `$_POST`; nie wyłączaj `zend.exception_ignore_args` ani `display_errors` w `docker/php/security.ini` i `public/index.php`.
 - Nowe pole formularza z danymi od użytkownika dostaje limit długości w regułach `Validator`, a wartość w widoku jest escapowana przez `$e()`.
@@ -216,7 +229,7 @@ docker compose up --build -d
 
 Aplikacja jest dostępna pod `https://localhost:8443` (certyfikat samopodpisany z obrazu nginx, przeglądarka pokaże ostrzeżenie); `http://localhost:8080` przekierowuje na HTTPS. Zmienna `FORCE_HTTPS=0` w `.env` wyłącza wymuszanie HTTPS i pozwala pracować pod `http://localhost:8080`. Zmiany w `docker/` wymagają `docker compose up --build -d`.
 
-Na istniejącą bazę (wolumen już istnieje) migracje dopisuje się poleceniami `docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04-user-administration.sql` i tak samo `.../05-tasting-availability.sql`, `.../06-login-security.sql`, `.../07-wine-photos.sql` oraz `.../08-reservation-reminders.sql`. Kod czyta widok z `05`, tabelę z `06` i kolumny z `07` i `08`, więc bez tych migracji `/tastings`, logowanie, katalog win i rezerwacje nie działają. Ścieżka pliku jest wewnątrz kontenera, więc polecenie działa w każdej powłoce (bez przekierowania `<`).
+Na istniejącą bazę (wolumen już istnieje) migracje dopisuje się poleceniami `docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04-user-administration.sql` i tak samo `.../05-tasting-availability.sql`, `.../06-login-security.sql`, `.../07-wine-photos.sql`, `.../08-reservation-reminders.sql`, `.../09-translations.sql`, `.../10-currencies.sql`, `.../11-registration-limit.sql` oraz `.../12-merge-owner-into-admin.sql`. Kod czyta widok z `05`, tabelę z `06`, kolumny z `07` i `08`, tabele tłumaczeń i walut z `09` i `10` oraz tabelę limitu rejestracji z `11`, a `12` usuwa rolę `WINERY_OWNER`, więc bez tych migracji `/tastings`, logowanie, katalog win i rezerwacje nie działają. `05` można uruchamiać wielokrotnie: dopisuje terminy degustacji na najbliższe soboty (przydatne przed demo na starszej bazie albo po imporcie eksportu). Ścieżka pliku jest wewnątrz kontenera, więc polecenie działa w każdej powłoce (bez przekierowania `<`).
 
 Przydatne polecenia:
 
@@ -236,8 +249,9 @@ docker compose run --rm php composer install
 
 ## Weryfikacja zmian
 
-W projekcie nie ma obecnie skonfigurowanego zestawu testów automatycznych ani narzędzia do formatowania. Po zmianie:
+Projekt ma testy jednostkowe PHPUnit 11 (`tests/`, konfiguracja `phpunit.xml`); narzędzia do formatowania nie ma. Kontener `php` przy starcie instaluje tylko zależności produkcyjne, więc przed testami doinstaluj deweloperskie. Po zmianie:
 
+- uruchom testy: `docker compose exec php composer install --no-interaction`, a potem `docker compose exec php vendor/bin/phpunit` (oczekiwany wynik `OK` bez ostrzeżeń); nowy tekst interfejsu dopisz do `config/content.php` i `config/content.en.php`, bo `TranslationsTest` pilnuje kompletności obu katalogów,
 - uruchom `php -l` dla każdego zmienionego pliku PHP,
 - sprawdź `composer dump-autoload`, jeżeli zmieniałeś klasy lub namespace,
 - uruchom kontenery i sprawdź zmienione endpointy (`/`, `/wines`, `/tastings`, `/about`, `/login`, `/register`, nieistniejąca trasa → 404),
@@ -248,7 +262,7 @@ W projekcie nie ma obecnie skonfigurowanego zestawu testów automatycznych ani n
 ## Git i współpraca
 
 - Praca jest zapisywana w małych, logicznych commitach w stylu Conventional Commits, np. `feat: add hover and focus-visible states`, `chore: ...`, `docs: ...`.
-- **Każdy lab (większy zakres prac) powstaje na jednej, osobnej gałęzi.** Nie pracuj bezpośrednio na `main`. Nazwa gałęzi to prefiks zgodny z typem zmiany plus krótki opis małymi literami przez myślniki, np. `feat/validation-routing-forms`, `feat/-postgresql`. W obrębie gałęzi pracę dalej zapisujesz w małych, logicznych commitach (jeden commit na krok). Osobna gałąź jest potrzebna tylko wtedy, gdy zakres wyraźnie odbiega od reszty (np. niezwiązana poprawka lub dokumentacja). Po zakończeniu i sprawdzeniu gałąź jest scalana do `main` ( Pull Request), a `main` ma zawsze działającą wersję.
+- **Każdy większy zakres prac powstaje na jednej, osobnej gałęzi.** Nie pracuj bezpośrednio na `main`. Nazwa gałęzi to prefiks zgodny z typem zmiany plus krótki opis małymi literami przez myślniki, np. `feat/validation-routing-forms`, `feat/-postgresql`. W obrębie gałęzi pracę dalej zapisujesz w małych, logicznych commitach (jeden commit na krok). Osobna gałąź jest potrzebna tylko wtedy, gdy zakres wyraźnie odbiega od reszty (np. niezwiązana poprawka lub dokumentacja). Po zakończeniu i sprawdzeniu gałąź jest scalana do `main` ( Pull Request), a `main` ma zawsze działającą wersję.
 - Przed rozpoczęciem pracy agent sprawdza `git branch --show-current`. Jeżeli aktualną gałęzią jest `main`, przed edycją podaje użytkownikowi polecenie `git switch -c <prefiks>/<opis>` i nie zaczyna pracy, dopóki gałąź nie istnieje. Gdy gałąź bieżącego tematu już istnieje, praca toczy się na niej bez zakładania nowej. Gałęzie tworzy i scala użytkownik, tak samo jak commity.
 - **Commity i push wykonuje użytkownik.** Agent nie wykonuje `git commit` ani `git push`; po zakończeniu kroku podaje, które pliki dodać (`git add`) i proponuje tytuł commitu.
 - Nie wysyłaj zmian na GitHub bez wyraźnej prośby, jeśli zostaniesz o to poproszony nazywaj commity w następujący sposób:

@@ -64,6 +64,8 @@ foreach ($groups as $fields) {
     <section class="auth-card auth-card-wide" aria-labelledby="wine-form-title">
         <h1 id="wine-form-title"><?= $t($editing ? 'wines.form.edit_title' : 'wines.form.create_title') ?></h1>
         <p class="auth-intro"><?= $t('wines.form.required_note') ?></p>
+        <?php /* które teksty zapisuje formularz: wersję w języku interfejsu (PostgresWineRepository) */ ?>
+        <p class="form-hint"><?= $t('wines.form.language_note') ?></p>
 
         <form action="<?= $e($formAction) ?>" method="post" enctype="multipart/form-data" novalidate data-validate>
             <?php require __DIR__ . '/partials/csrf-field.html.php'; ?>

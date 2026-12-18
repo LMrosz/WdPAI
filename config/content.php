@@ -21,6 +21,7 @@ return [
 
     'nav' => [
         'label' => 'Nawigacja główna',
+        'menu' => 'Menu',
         'skip' => 'Przejdź do treści',
         'home' => 'Strona główna',
         'wines' => 'Nasze wina',
@@ -81,6 +82,7 @@ return [
             'create_title' => 'Dodaj wino do katalogu',
             'edit_title' => 'Edytuj wino',
             'required_note' => 'Pola oznaczone gwiazdką (*) są wymagane.',
+            'language_note' => 'Edytujesz polską wersję nazwy, opisów i potraw. Angielską zmienisz po przełączeniu języka na English. Rodzaj, rocznik, alkohol, cena i zdjęcie są wspólne dla obu wersji.',
             'add_link' => 'Dodaj wino',
             'edit_link' => 'Edytuj wino',
             'delete' => 'Usuń wino',
@@ -212,7 +214,7 @@ return [
     'login' => [
         'page_title' => 'Logowanie — {site.name}',
         'title' => 'Logowanie do {site.name}',
-        'intro' => 'Zaloguj się jako gość, piwniczy lub właściciel winnicy.',
+        'intro' => 'Zaloguj się jako gość, piwniczy lub administrator.',
         'legend' => 'Dane logowania',
         'email' => 'Adres e-mail',
         'password' => 'Hasło',
@@ -240,6 +242,7 @@ return [
         'password_hint' => 'Co najmniej {min} znaków, w tym litera, cyfra i znak specjalny.',
         'password_confirmation' => 'Powtórz hasło',
         'submit' => 'Utwórz konto',
+        'too_many_attempts' => 'Zbyt wiele prób rejestracji z tego adresu. Spróbuj ponownie za {minutes} min.',
         'have_account' => 'Masz już konto?',
         'login_link' => 'Zaloguj się',
         'back' => 'Wróć na stronę główną',
@@ -288,7 +291,6 @@ return [
         'GUEST' => 'Gość',
         'CELLAR_MASTER' => 'Piwniczy',
         'ADMIN' => 'Administrator',
-        'WINERY_OWNER' => 'Właściciel winnicy',
     ],
 
     'permissions' => [
@@ -296,7 +298,6 @@ return [
         'manage_wines' => 'Dodawanie i edycja win',
         'delete_wines' => 'Usuwanie win z katalogu',
         'manage_users' => 'Blokowanie i usuwanie kont użytkowników',
-        'manage_admins' => 'Nadawanie i odbieranie roli administratora oraz zarządzanie administratorami',
     ],
 
     // Panel /admin/users. Wiersze listy buduje public/js/users.js, więc cała sekcja trafia do
@@ -304,7 +305,7 @@ return [
     'admin' => [
         'page_title' => 'Użytkownicy — {site.name}',
         'title' => 'Użytkownicy',
-        'intro' => 'Zablokuj konto, żeby użytkownik nie mógł się zalogować, albo usuń je na stałe. Właściciel winnicy może dodatkowo nadawać rolę administratora.',
+        'intro' => 'Zablokuj konto, żeby użytkownik nie mógł się zalogować, usuń je na stałe albo zmień jego rolę. Własnego konta nie zablokujesz, nie usuniesz ani nie zdegradujesz.',
         'list_label' => 'Lista kont',
         'loading' => 'Wczytywanie użytkowników…',
         'no_javascript' => 'Panel użytkowników wymaga włączonego JavaScriptu.',
@@ -341,6 +342,9 @@ return [
         'mine' => 'Twoja rezerwacja: {seats} os., razem {total}',
         'cancel' => 'Anuluj rezerwację',
         'cancel_label' => 'Anuluj rezerwację na {date}',
+        'cancel_question' => 'Anulować rezerwację na {date}? Zwolnione miejsca może od razu zająć ktoś inny.',
+        'cancel_confirm' => 'Tak, anuluj',
+        'cancel_keep' => 'Nie, zostaw',
         'invalid_seats' => 'Podaj liczbę osób od 1 do {max}.',
         'done_booked' => 'Rezerwacja potwierdzona: {date}, liczba osób: {seats}, razem {total}.',
         'done_cancelled' => 'Rezerwacja na {date} została anulowana.',
@@ -358,9 +362,6 @@ return [
         'user_not_found' => 'Takie konto już nie istnieje. Odśwież listę.',
         'invalid_body' => 'Nieprawidłowe dane w żądaniu.',
         'self_action' => 'Nie możesz zrobić tego ze swoim własnym kontem.',
-        'owner_protected' => 'Konto właściciela winnicy jest chronione.',
-        'admin_protected' => 'Kontami administratorów zarządza tylko właściciel winnicy.',
-        'owner_only' => 'Role nadaje tylko właściciel winnicy.',
         'role_not_assignable' => 'Tej roli nie można nadać.',
         'conflict' => 'To żądanie koliduje z aktualnym stanem. Odśwież stronę i spróbuj ponownie.',
         'invalid_seats' => 'Podaj liczbę osób od 1 do 12.',

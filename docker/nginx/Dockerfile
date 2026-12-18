@@ -8,7 +8,7 @@ RUN apk add --no-cache openssl \
         -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
     && apk del openssl
 
-ENV HTTPS_PORT=8443 FORCE_HTTPS=1
+ENV APP_URL=https://localhost:8443 FORCE_HTTPS=1
 
 # obraz nginx zamienia pliki z /etc/nginx/templates/*.template na konfigurację w conf.d (podstawia zmienne środowiskowe)
 COPY docker/nginx/nginx.conf /etc/nginx/templates/default.conf.template

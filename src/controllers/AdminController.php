@@ -17,12 +17,11 @@ final class AdminController extends AppController
      */
     public function index(): void
     {
-        $user = $this->requirePermission(Permission::ManageUsers);
+        $this->requirePermission(Permission::ManageUsers);
 
         $this->render('admin-users', [
             'pageTitle' => $this->text('admin.page_title'),
             'activePage' => 'admin',
-            'canManageAdmins' => $user->role->can(Permission::ManageAdmins),
             'assignableRoles' => array_map(static fn (Role $role): string => $role->value, UserAdminService::ASSIGNABLE_ROLES),
             'pageScripts' => ['/js/users.js'],
         ], true);

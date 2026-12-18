@@ -16,6 +16,7 @@ return [
 
     'nav' => [
         'label' => 'Main navigation',
+        'menu' => 'Menu',
         'skip' => 'Skip to main content',
         'home' => 'Home',
         'wines' => 'Our wines',
@@ -76,6 +77,7 @@ return [
             'create_title' => 'Add a wine to the catalog',
             'edit_title' => 'Edit wine',
             'required_note' => 'Fields marked with an asterisk (*) are required.',
+            'language_note' => 'You are editing the English name, descriptions and dishes. Switch the language to Polski to change the Polish version. Category, vintage, alcohol, price and photo are shared by both versions.',
             'add_link' => 'Add wine',
             'edit_link' => 'Edit wine',
             'delete' => 'Delete wine',
@@ -207,7 +209,7 @@ return [
     'login' => [
         'page_title' => 'Log in — {site.name}',
         'title' => 'Log in to {site.name}',
-        'intro' => 'Log in as a guest, cellar master or winery owner.',
+        'intro' => 'Log in as a guest, cellar master or administrator.',
         'legend' => 'Login details',
         'email' => 'E-mail address',
         'password' => 'Password',
@@ -235,6 +237,7 @@ return [
         'password_hint' => 'At least {min} characters, including a letter, a digit and a special character.',
         'password_confirmation' => 'Repeat the password',
         'submit' => 'Create account',
+        'too_many_attempts' => 'Too many sign-up attempts from this address. Try again in {minutes} min.',
         'have_account' => 'Already have an account?',
         'login_link' => 'Log in',
         'back' => 'Back to the home page',
@@ -283,7 +286,6 @@ return [
         'GUEST' => 'Guest',
         'CELLAR_MASTER' => 'Cellar master',
         'ADMIN' => 'Administrator',
-        'WINERY_OWNER' => 'Winery owner',
     ],
 
     'permissions' => [
@@ -291,7 +293,6 @@ return [
         'manage_wines' => 'Adding and editing wines',
         'delete_wines' => 'Removing wines from the catalog',
         'manage_users' => 'Blocking and deleting user accounts',
-        'manage_admins' => 'Granting and revoking the administrator role and managing administrators',
     ],
 
     // The /admin/users panel. The rows of the list are built by public/js/users.js, so the whole section is sent to the
@@ -299,7 +300,7 @@ return [
     'admin' => [
         'page_title' => 'Users — {site.name}',
         'title' => 'Users',
-        'intro' => 'Block an account so that the user cannot log in, or delete it permanently. The winery owner can also grant the administrator role.',
+        'intro' => 'Block an account so that the user cannot log in, delete it permanently or change its role. You cannot block, delete or demote your own account.',
         'list_label' => 'List of accounts',
         'loading' => 'Loading users…',
         'no_javascript' => 'The users panel requires JavaScript to be enabled.',
@@ -336,6 +337,9 @@ return [
         'mine' => 'Your booking: {seats} pers., total {total}',
         'cancel' => 'Cancel booking',
         'cancel_label' => 'Cancel the booking for {date}',
+        'cancel_question' => 'Cancel the booking for {date}? Someone else may take the freed seats right away.',
+        'cancel_confirm' => 'Yes, cancel',
+        'cancel_keep' => 'No, keep it',
         'invalid_seats' => 'Enter a number of people from 1 to {max}.',
         'done_booked' => 'Booking confirmed: {date}, number of people: {seats}, total {total}.',
         'done_cancelled' => 'The booking for {date} has been cancelled.',
@@ -353,9 +357,6 @@ return [
         'user_not_found' => 'This account no longer exists. Refresh the list.',
         'invalid_body' => 'The data in the request is invalid.',
         'self_action' => 'You cannot do this with your own account.',
-        'owner_protected' => 'The winery owner’s account is protected.',
-        'admin_protected' => 'Only the winery owner manages administrator accounts.',
-        'owner_only' => 'Only the winery owner grants roles.',
         'role_not_assignable' => 'This role cannot be granted.',
         'conflict' => 'This request conflicts with the current state. Refresh the page and try again.',
         'invalid_seats' => 'Enter a number of people from 1 to 12.',

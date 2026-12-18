@@ -15,14 +15,14 @@ use App\Repository\UserRepositoryInterface;
  * dostaje osobę wykonującą akcję i id konta, a przy złamaniu reguły rzuca ApiException.
  *
  * Reguły (jedno miejsce, z którego korzysta i lista kont, i każda akcja):
- *  - nie można blokować, usuwać ani zmieniać roli własnego konta (422),
- *  - konto właściciela jest nietykalne (403), więc właściciel zawsze zostaje jeden,
- *  - kontami administratorów zarządza tylko właściciel (403),
- *  - rolę (GUEST, CELLAR_MASTER, ADMIN) nadaje wyłącznie właściciel; roli właściciela nadać się nie da (422).
+ *  - kontami zarządza tylko rola z uprawnieniem ManageUsers, czyli administrator (403),
+ *  - nie można blokować, usuwać ani zmieniać roli własnego konta (422); dzięki temu w systemie
+ *    zawsze zostaje co najmniej jeden administrator, bo nikt nie odbierze uprawnień samemu sobie,
+ *  - nadać można tylko role z ASSIGNABLE_ROLES (422).
  */
 final class UserAdminService
 {
-    /** Role, które właściciel może nadać innym kontom. */
+    /** Role, które administrator może nadać innym kontom. */
     public const ASSIGNABLE_ROLES = [Role::Guest, Role::CellarMaster, Role::Admin];
 
     public function __construct(private readonly UserRepositoryInterface $users)
@@ -44,12 +44,12 @@ final class UserAdminService
      */
     public function capabilities(User $actor, User $target): array
     {
-        $canManage = $this->manageDenial($actor, $target) === null;
+        $canManage = $this->denial($actor, $target) === null;
 
         return [
             'canBlock' => $canManage,
             'canDelete' => $canManage,
-            'canChangeRole' => $this->roleDenial($actor, $target) === null,
+            'canChangeRole' => $canManage,
         ];
     }
 
@@ -77,12 +77,7 @@ final class UserAdminService
     public function changeRole(User $actor, int $id, Role $role): User
     {
         $target = $this->target($id);
-
-        $denial = $this->roleDenial($actor, $target);
-
-        if ($denial !== null) {
-            throw $denial;
-        }
+        $this->assertCanManage($actor, $target);
 
         if (!in_array($role, self::ASSIGNABLE_ROLES, true)) {
             throw new ApiException(422, 'role_not_assignable');
@@ -100,42 +95,20 @@ final class UserAdminService
 
     private function assertCanManage(User $actor, User $target): void
     {
-        $denial = $this->manageDenial($actor, $target);
+        $denial = $this->denial($actor, $target);
 
         if ($denial !== null) {
             throw $denial;
         }
     }
 
-    /** Blokowanie i usuwanie: null, gdy wolno, a w przeciwnym razie błąd, który to wyjaśnia. */
-    private function manageDenial(User $actor, User $target): ?ApiException
+    /** Blokowanie, usuwanie i zmiana roli: null, gdy wolno, a w przeciwnym razie błąd, który to wyjaśnia. */
+    private function denial(User $actor, User $target): ?ApiException
     {
-        if ($actor->id === $target->id) {
-            return new ApiException(422, 'self_action');
+        if (!$actor->role->can(Permission::ManageUsers)) {
+            return new ApiException(403, 'forbidden');
         }
 
-        if ($target->role === Role::WineryOwner) {
-            return new ApiException(403, 'owner_protected');
-        }
-
-        if ($target->role === Role::Admin && !$actor->role->can(Permission::ManageAdmins)) {
-            return new ApiException(403, 'admin_protected');
-        }
-
-        return $actor->role->can(Permission::ManageUsers) ? null : new ApiException(403, 'forbidden');
-    }
-
-    /** Zmiana roli: tylko właściciel i tylko cudzego konta (konto właściciela jest nietykalne). */
-    private function roleDenial(User $actor, User $target): ?ApiException
-    {
-        if (!$actor->role->can(Permission::ManageAdmins)) {
-            return new ApiException(403, 'owner_only');
-        }
-
-        if ($actor->id === $target->id) {
-            return new ApiException(422, 'self_action');
-        }
-
-        return $target->role === Role::WineryOwner ? new ApiException(403, 'owner_protected') : null;
+        return $actor->id === $target->id ? new ApiException(422, 'self_action') : null;
     }
 }

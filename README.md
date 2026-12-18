@@ -2,6 +2,47 @@
 
 VinoKeep to aplikacja webowa dla winnic: prezentuje ofertę (wina, degustacje, historię posiadłości) i będzie służyć do zarządzania winnicą. Projekt na kurs „Wstęp do Projektowania Aplikacji Internetowych” (WdPAI), budowany w PHP w architekturze MVC. Domyślna treść jest przygotowana dla winnicy Corvo Bianco, ale wszystkie napisy są wydzielone do konfiguracji, żeby platforma działała dla dowolnej winnicy.
 
+## Autorzy i zakres odpowiedzialności
+
+- Łukasz Mroszczak: autor całego projektu (projekt interfejsu, backend w PHP, baza PostgreSQL, Docker, testy, dokumentacja).
+
+## Opis problemu i główne funkcje
+
+**Problem.** Mała winnica przyjmuje gości na degustacje, ale ofertę win i wolne terminy zwykle trzyma w arkuszach, a rezerwacje zbiera telefonicznie lub mailowo. Łatwo wtedy o podwójną rezerwację tego samego miejsca, nieaktualny katalog i gości, którzy zapomnieli o terminie. Zespół winnicy (piwniczy, administratorzy, właściciel) potrzebuje też prostego sposobu na prowadzenie katalogu i kont bez dostępu do bazy.
+
+**Rozwiązanie.** VinoKeep łączy w jednym miejscu katalog win z opisami i zdjęciami, ofertę degustacji z aktualną liczbą wolnych miejsc, rezerwacje online, w których baza nie pozwala sprzedać więcej miejsc, niż jest, oraz przypomnienia e-mailem dzień przed terminem. Uprawnienia zależą od roli: gość rezerwuje, piwniczy prowadzi katalog, administrator (może być ich wielu) dodatkowo usuwa wina i zarządza wszystkimi kontami, także innych administratorów.
+
+**Główny przepływ (do demo):** gość zakłada konto (e-mail powitalny w Mailpit) → loguje się → wybiera degustację na `/tastings` i rezerwuje miejsca bez przeładowania strony → dzień przed terminem zadanie CRON wysyła przypomnienie. Równolegle piwniczy dodaje wino ze zdjęciem, a administrator blokuje lub usuwa konta w panelu `/admin/users`.
+
+| Obszar | Co robi | Status |
+|---|---|---|
+| Strona startowa (`/`) | Hero, statystyki winnicy, przyciski do głównych sekcji | gotowe |
+| Nasze wina (`/wines`) | Katalog win w siatce kart, filtr rodzaju (`?type=`) i rozbudowana strona szczegółów wina (`/wines/{id}`: opis, notatki degustacyjne, potrawy, temperatura podawania, leżakowanie, karta z ceną i sekcja „Zobacz także”) | gotowe (dane z PostgreSQL) |
+| Degustacje (`/tastings`) | Oferty degustacji z winami i najbliższymi terminami (wolne miejsca z widoku bazy), kroki rezerwacji oraz formularze rezerwacji i anulowania dla zalogowanych | gotowe, dane z bazy, rezerwacje przez Fetch API (wymagają JavaScriptu) |
+| O winnicy (`/about`) | Historia, fakty i cechy posiadłości | gotowe |
+| Logowanie (`/login`) | Uwierzytelnianie hasłem (`password_verify`), sesja z nowym id po zalogowaniu, jeden ogólny komunikat przy złym adresie lub haśle, token CSRF | gotowe |
+| Rejestracja (`/register`) | Walidacja e-maila i hasła (długość, litera, cyfra, znak specjalny, powtórzenie), zapis konta gościa ze skrótem hasła (`password_hash`), jednakowa odpowiedź dla nowego i zajętego adresu (formularz nie zdradza, kto ma konto), wiadomość powitalna e-mailem | gotowe |
+| Wylogowanie (`POST /logout`) | Czyści sesję, wygasza ciasteczko i niszczy sesję; wymaga tokenu CSRF | gotowe |
+| Konto (`/account`) | Dane zalogowanego użytkownika, jego rola i uprawnienia; bez logowania 401 | gotowe |
+| Zarządzanie winami (`/wines/new`, `/wines/{id}/edit`) | Formularze dodawania i edycji z walidacją, usuwanie z potwierdzeniem; piwniczy i administrator dodają i edytują, a usuwa administrator; formularz w wersji angielskiej edytuje angielskie tłumaczenie | gotowe |
+| Panel użytkowników (`/admin/users`) | Lista kont pobierana przez Fetch API (`GET /api/users`), blokowanie i odblokowywanie (`PATCH`), usuwanie (`DELETE`) oraz nadawanie ról, także roli administratora (poza własnym kontem); stany wczytywania, pustej listy i błędów | gotowe |
+| Teksty serwisu | Wszystkie napisy i nazwa marki w katalogach `config/content.php` (polski) i `config/content.en.php` (angielski) | gotowe |
+| Ceny w kilku walutach | Przełącznik PLN / EUR / USD w nagłówku (`/currency/{code}`), ceny win i degustacji przeliczane z PLN po kursie z tabeli `currencies`; rezerwacja zapisuje cenę, walutę, kurs i łączną kwotę z chwili rezerwacji (widać je w panelu rezerwacji i w mailu z przypomnieniem) | gotowe |
+| Dwa języki | Przełącznik PL/EN w nagłówku (`/language/{code}`), wybór zapamiętany w ciasteczku i w koncie; tłumaczone są teksty widoków, komunikaty walidacji, błędy API, e-maile (przypomnienia z CRON w języku konta), nazwy i opisy win oraz degustacji z bazy, daty, ceny i liczby; test pilnuje, żeby żaden klucz nie zniknął z angielskiego | gotowe |
+| Motyw jasny/ciemny | Przełącznik w nagłówku: tryb systemowy, jasny lub ciemny, wybór zapamiętany w przeglądarce | gotowe |
+| Dostępność (WCAG) | Pełny audyt WCAG 2.2 AA (axe-core i Lighthouse, oba motywy i języki, ręczne sprawdzenie klawiatury i ekranu telefonu), raport w sekcji „Audyt WCAG” | gotowe |
+| Testy jednostkowe | PHPUnit: walidator, adres e-mail, role i uprawnienia, logowanie, panel kont, limity logowania i rejestracji, formatowanie, język i spójność tłumaczeń; polecenie w sekcji „Testy jednostkowe” | gotowe |
+| Eksport bazy | Pełny plik `database/export/vinokeep-export.sql` (schemat i dane demonstracyjne), sprawdzony importem do pustej bazy | gotowe |
+| Wdrożenie na serwer | Publiczny adres aplikacji | planowane, jeszcze niewykonane |
+| Baza PostgreSQL | Schemat z 12 tabelami i jednym widokiem (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia, waluty, dziennik nieudanych logowań), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
+| Role użytkowników | `GUEST`, `CELLAR_MASTER` i `ADMIN` (może być ich wielu; dawna rola właściciela została połączona z administratorem) z uprawnieniami sprawdzanymi po stronie serwera (401 bez logowania, 403 przy niewłaściwej roli) | gotowe |
+| Bezpieczeństwo | HTTPS z przekierowaniem z HTTP, limit prób logowania (429 i `Retry-After`), dziennik nieudanych logowań bez haseł, singleton repozytorium użytkowników, błędy tylko w logu serwera; tabela dowodów dla wszystkich punktów A1–E5 w sekcji „Bezpieczeństwo — Security Bingo” | gotowe |
+| Rezerwacje degustacji | Zalogowany użytkownik rezerwuje i anuluje miejsca na `/tastings` bez przeładowania strony (`POST /api/reservations`, `DELETE /api/reservations/{id}`); liczbę wolnych miejsc zwraca widok bazy, a zapis działa w transakcji z blokadą terminu, więc nie da się sprzedać więcej miejsc, niż jest | gotowe |
+| E-mail po rejestracji | Po założeniu konta aplikacja wysyła wiadomość powitalną przez SMTP (PHPMailer); lokalnie ląduje w Mailpit (http://localhost:8025). Awaria poczty nie cofa konta, użytkownik widzi tylko ostrzeżenie | gotowe |
+| Zdjęcia win | Piwniczy dodaje, podmienia i usuwa zdjęcie butelki w formularzu wina; plik jest sprawdzany (rozmiar, prawdziwy typ MIME, rozszerzenie) i zapisywany pod losową nazwą, a w bazie jest tylko ścieżka | gotowe |
+| Zadanie CRON | Co godzinę kontener `cron` wysyła gościom przypomnienie o degustacji, która zaczyna się w ciągu 24 godzin; zadanie zapisuje wynik w logu i jest bezpieczne przy powtórzeniu | gotowe |
+| Edycja treści | Edycja treści w panelu | planowane w przyszłości |
+
 ## Zrzuty ekranu
 
 Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); kolejne wersje językowe i motywy pokazują, że przełączniki działają.
@@ -21,37 +62,6 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Degustacje na telefonie, angielski (375 px) | ![Degustacje na telefonie](docs/screenshots/tastings-en-mobile.png) |
 | Logowanie na telefonie, motyw ciemny (375 px) | ![Logowanie na telefonie](docs/screenshots/login-pl-mobile.png) |
 
-## Funkcje
-
-| Obszar | Co robi | Status |
-|---|---|---|
-| Strona startowa (`/`) | Hero, statystyki winnicy, przyciski do głównych sekcji | gotowe |
-| Nasze wina (`/wines`) | Katalog win w siatce kart, filtr rodzaju (`?type=`) i rozbudowana strona szczegółów wina (`/wines/{id}`: opis, notatki degustacyjne, potrawy, temperatura podawania, leżakowanie, karta z ceną i sekcja „Zobacz także”) | gotowe (dane z PostgreSQL) |
-| Degustacje (`/tastings`) | Oferty degustacji z winami i najbliższymi terminami (wolne miejsca z widoku bazy), kroki rezerwacji oraz formularze rezerwacji i anulowania dla zalogowanych | gotowe, dane z bazy, rezerwacje przez Fetch API (wymagają JavaScriptu) |
-| O winnicy (`/about`) | Historia, fakty i cechy posiadłości | gotowe |
-| Logowanie (`/login`) | Uwierzytelnianie hasłem (`password_verify`), sesja z nowym id po zalogowaniu, jeden ogólny komunikat przy złym adresie lub haśle, token CSRF | gotowe |
-| Rejestracja (`/register`) | Walidacja e-maila i hasła (długość, litera, cyfra, znak specjalny, powtórzenie), zapis konta gościa ze skrótem hasła (`password_hash`), jednakowa odpowiedź dla nowego i zajętego adresu (formularz nie zdradza, kto ma konto), wiadomość powitalna e-mailem (Lab 13) | gotowe |
-| Wylogowanie (`POST /logout`) | Czyści sesję, wygasza ciasteczko i niszczy sesję; wymaga tokenu CSRF | gotowe |
-| Konto (`/account`) | Dane zalogowanego użytkownika, jego rola i uprawnienia; bez logowania 401 | gotowe |
-| Zarządzanie winami (`/wines/new`, `/wines/{id}/edit`) | Formularze dodawania i edycji z walidacją, usuwanie z potwierdzeniem; piwniczy, administrator i właściciel dodają i edytują, a usuwają administrator i właściciel | gotowe |
-| Panel użytkowników (`/admin/users`) | Lista kont pobierana przez Fetch API (`GET /api/users`), blokowanie i odblokowywanie (`PATCH`), usuwanie (`DELETE`) oraz, dla właściciela, nadawanie roli administratora; stany wczytywania, pustej listy i błędów | gotowe (Lab 11) |
-| Teksty serwisu | Wszystkie napisy i nazwa marki w katalogach `config/content.php` (polski) i `config/content.en.php` (angielski) | gotowe |
-| Ceny w kilku walutach (Lab 14) | Przełącznik PLN / EUR / USD w nagłówku (`/currency/{code}`), ceny win i degustacji przeliczane z PLN po kursie z tabeli `currencies`; rezerwacja zapisuje cenę, walutę, kurs i łączną kwotę z chwili rezerwacji (widać je w panelu rezerwacji i w mailu z przypomnieniem) | gotowe (Lab 14) |
-| Dwa języki (Lab 14) | Przełącznik PL/EN w nagłówku (`/language/{code}`), wybór zapamiętany w ciasteczku i w koncie; tłumaczone są teksty widoków, komunikaty walidacji, błędy API, e-maile (przypomnienia z CRON w języku konta), nazwy i opisy win oraz degustacji z bazy, daty, ceny i liczby; test pilnuje, żeby żaden klucz nie zniknął z angielskiego | gotowe (Lab 14) |
-| Motyw jasny/ciemny | Przełącznik w nagłówku: tryb systemowy, jasny lub ciemny, wybór zapamiętany w przeglądarce | gotowe |
-| Dostępność (WCAG) | Pełny audyt WCAG 2.2 AA (axe-core i Lighthouse, oba motywy i języki, ręczne sprawdzenie klawiatury i ekranu telefonu), raport w sekcji „Audyt WCAG (Lab 14)” | gotowe (Lab 14) |
-| Testy jednostkowe (Lab 14) | PHPUnit: walidator, adres e-mail, role i uprawnienia, limit prób logowania, formatowanie, język i spójność tłumaczeń; polecenie w sekcji „Testy jednostkowe” | gotowe (Lab 14) |
-| Eksport bazy (Lab 14) | Pełny plik `database/export/vinokeep-export.sql` (schemat i dane demonstracyjne), sprawdzony importem do pustej bazy | gotowe (Lab 14) |
-| Wdrożenie na serwer | Publiczny adres aplikacji | planowane, jeszcze niewykonane |
-| Baza PostgreSQL | Schemat z 12 tabelami i jednym widokiem (użytkownicy, role, wina, degustacje, rezerwacje, tłumaczenia, waluty, dziennik nieudanych logowań), indeksy, dane demonstracyjne i warstwa danych przez PDO (encje, repozytoria, DTO, Value Object) | gotowe, aplikacja czyta z bazy wina, degustacje i konta, a zapisuje konta oraz wina |
-| Role użytkowników | `GUEST`, `CELLAR_MASTER`, `ADMIN` (może być ich wielu) i `WINERY_OWNER` (jeden, wymuszone indeksem w bazie) z uprawnieniami sprawdzanymi po stronie serwera (401 bez logowania, 403 przy niewłaściwej roli) | gotowe |
-| Bezpieczeństwo (Lab 12) | HTTPS z przekierowaniem z HTTP, limit prób logowania (429 i `Retry-After`), dziennik nieudanych logowań bez haseł, singleton repozytorium użytkowników, błędy tylko w logu serwera; tabela dowodów dla wszystkich punktów A1–E5 w sekcji „Bezpieczeństwo (Lab 12)” | gotowe (Lab 12) |
-| Rezerwacje degustacji | Zalogowany użytkownik rezerwuje i anuluje miejsca na `/tastings` bez przeładowania strony (`POST /api/reservations`, `DELETE /api/reservations/{id}`); liczbę wolnych miejsc zwraca widok bazy, a zapis działa w transakcji z blokadą terminu, więc nie da się sprzedać więcej miejsc, niż jest | gotowe (Lab 8 i 11) |
-| E-mail po rejestracji (Lab 13) | Po założeniu konta aplikacja wysyła wiadomość powitalną przez SMTP (PHPMailer); lokalnie ląduje w Mailpit (http://localhost:8025). Awaria poczty nie cofa konta, użytkownik widzi tylko ostrzeżenie | gotowe (Lab 13) |
-| Zdjęcia win (Lab 13) | Piwniczy dodaje, podmienia i usuwa zdjęcie butelki w formularzu wina; plik jest sprawdzany (rozmiar, prawdziwy typ MIME, rozszerzenie) i zapisywany pod losową nazwą, a w bazie jest tylko ścieżka | gotowe (Lab 13) |
-| Zadanie CRON (Lab 13) | Co godzinę kontener `cron` wysyła gościom przypomnienie o degustacji, która zaczyna się w ciągu 24 godzin; zadanie zapisuje wynik w logu i jest bezpieczne przy powtórzeniu | gotowe (Lab 13) |
-| Edycja treści | Edycja treści w panelu | planowane w przyszłości |
-
 ## Tech stack
 
 | Warstwa | Technologie |
@@ -59,7 +69,7 @@ Zrzuty pochodzą z działającej aplikacji (1280 px, o ile nie podano inaczej); 
 | Backend | PHP 8.3 (własny MVC, autoloading PSR-4 przez Composer) |
 | Serwer HTTP | Nginx + PHP-FPM |
 | Baza danych | PostgreSQL (kontener `db`), dostęp z PHP przez PDO i sterownik `pdo_pgsql` |
-| Frontend | HTML (widoki PHP), jeden plik CSS (zmienne CSS, Flexbox, Grid, mobile-first), JavaScript bez bibliotek (przełącznik motywu, walidacja formularzy, Fetch API w panelu użytkowników) |
+| Frontend | HTML (widoki PHP), jeden plik CSS (zmienne CSS, Flexbox, Grid, mobile-first), JavaScript bez bibliotek (przełącznik motywu, walidacja formularzy, wyszukiwarka win, Fetch API w panelu użytkowników i w rezerwacjach degustacji) |
 | Konteneryzacja | Docker Compose |
 | Poczta | PHPMailer (SMTP), lokalnie Mailpit do podglądu wiadomości |
 | Zadania cykliczne | `crond` (busybox) w osobnym kontenerze `cron`, skrypt `bin/send-tasting-reminders.php` |
@@ -98,7 +108,16 @@ flowchart TD
 
 Zależności prowadzą w dół: kontroler zależy od serwisów i od **interfejsów** repozytoriów (np. `WineRepositoryInterface`), a konkretną implementację PostgreSQL tworzy tylko konstruktor kontrolera (`$wines ?? new PostgresWineRepository(...)`), więc testy i przyszłe źródła danych mogą podać własną. Jedyne odstępstwo: modele `Tasting` i `TastingSession` używają pomocniczego `Formatter` do napisów ceny i daty.
 
-## Szybki start
+## Uruchomienie przez Docker (szybki start)
+
+### Wymagania
+
+- Docker Desktop (Windows, macOS) albo Docker Engine z wtyczką Docker Compose v2 (Linux); polecenie `docker compose`, nie starsze `docker-compose`,
+- Git,
+- wolne porty na komputerze: `8080` i `8443` (aplikacja), `5433` (PostgreSQL dla klientów na hoście), `8025` (Mailpit) i `5050` (pgAdmin); każdy można zmienić w `.env` (sekcja „Zmienne środowiskowe”),
+- nic więcej: PHP, Composer, PostgreSQL i PHPMailer działają w kontenerach.
+
+### Uruchomienie
 
 ```bash
 git clone https://github.com/LMrosz/WdPAI.git
@@ -113,9 +132,9 @@ docker compose up --build -d
 | Mailpit | http://localhost:8025 |
 | pgAdmin | http://localhost:5050 |
 
-Konta demonstracyjne (hasło `Winiarz-2026!`, tylko do pracy lokalnej): `gosc@corvo-bianco.example` (gość), `piwniczy@corvo-bianco.example` (piwniczy), `admin@corvo-bianco.example` (administrator) i `wlasciciel@corvo-bianco.example` (właściciel winnicy). Pierwszy start z pustym wolumenem sam tworzy schemat i dane demonstracyjne (skrypty `database/01`–`10`), nic nie trzeba importować ręcznie.
+Konta demonstracyjne (hasło `Winiarz-2026!`, tylko do pracy lokalnej): `gosc@corvo-bianco.example` (gość), `piwniczy@corvo-bianco.example` (piwniczy), `admin@corvo-bianco.example` i `wlasciciel@corvo-bianco.example` (obaj administratorzy). Pierwszy start z pustym wolumenem sam tworzy schemat i dane demonstracyjne (skrypty `database/01`–`12`), nic nie trzeba importować ręcznie.
 
-Aplikacja działa przez HTTPS z certyfikatem samopodpisanym, który powstaje przy budowie obrazu nginx (tylko do pracy lokalnej), więc przeglądarka pokaże ostrzeżenie: wybierz „Zaawansowane”, a potem „Przejdź do localhost”. Ostrzeżenie znika, gdy zaufasz certyfikatowi lokalnemu z `mkcert` (opcjonalnie, patrz „Zaufany certyfikat lokalny” niżej). Jeśli wolisz zwykłe HTTP, ustaw w `.env` `FORCE_HTTPS=0` i uruchom `docker compose up -d`; wtedy aplikacja działa pod `http://localhost:8080` (szczegóły w „Bezpieczeństwo (Lab 12)”).
+Aplikacja działa przez HTTPS z certyfikatem samopodpisanym, który powstaje przy budowie obrazu nginx (tylko do pracy lokalnej), więc przeglądarka pokaże ostrzeżenie: wybierz „Zaawansowane”, a potem „Przejdź do localhost”. Ostrzeżenie znika, gdy zaufasz certyfikatowi lokalnemu z `mkcert` (opcjonalnie, patrz „Zaufany certyfikat lokalny” niżej). Jeśli wolisz zwykłe HTTP, ustaw w `.env` `FORCE_HTTPS=0` i uruchom `docker compose up -d`; wtedy aplikacja działa pod `http://localhost:8080` (szczegóły w „Bezpieczeństwo — Security Bingo”).
 
 ### Zaufany certyfikat lokalny (opcjonalnie)
 
@@ -131,40 +150,90 @@ docker compose up --build -d server
 
 Przy starcie kontener `server` kopiuje te pliki zamiast certyfikatu samopodpisanego (w logu: `local-cert: używam certyfikatu z docker/nginx/local-certs`). Katalog `docker/nginx/local-certs/` jest w `.gitignore`, bo zawiera klucz prywatny. Po odnowieniu certyfikatu wystarczy `docker compose restart server`. Firefox ma własny magazyn zaufanych certyfikatów; `mkcert -install` obsługuje go, jeśli jest zainstalowany w momencie instalacji.
 
-Porty i dane dostępowe są w pliku `.env`, który powstaje z wzoru `.env.example` (sam `.env` jest w `.gitignore`): `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, `MAILPIT_PORT`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM`, `MAIL_FROM_NAME`, `APP_URL`, `FORCE_HTTPS`, `HTTPS_PORT`, `PGADMIN_PORT`, `PGADMIN_DEFAULT_EMAIL` i `PGADMIN_DEFAULT_PASSWORD`. Bez pliku `.env` compose używa tych samych wartości domyślnych. Zatrzymanie: `docker compose down`.
+Porty i dane dostępowe są w pliku `.env`, który powstaje z wzoru `.env.example` (pełna lista w sekcji „Zmienne środowiskowe”). Zatrzymanie: `docker compose down`.
 
 ### Aktualizacja istniejącej bazy (tylko gdy masz wolumen z wcześniejszej wersji)
 
-Świeża instalacja tego nie potrzebuje. Jeśli wolumen `pg-data` istnieje już z wcześniejszej wersji projektu, skrypty startowe nie uruchomią się drugi raz i nowe migracje trzeba wykonać ręcznie (patrz też „Baza danych”). Po aktualizacji z wcześniejszego laboratorium wystarczy dopisać do działającej bazy migrację z Lab 11:
+Świeża instalacja tego nie potrzebuje. Jeśli wolumen `pg-data` istnieje już z wcześniejszej wersji projektu, skrypty startowe nie uruchomią się drugi raz i nowe migracje trzeba wykonać ręcznie (patrz też „Baza danych”). Po aktualizacji ze starszej wersji projektu trzeba dopisać do działającej bazy migrację `04` (rola administratora i blokowanie kont):
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04-user-administration.sql
 ```
 
-Rezerwacje degustacji (widok bazy i terminy demonstracyjne) dopisuje do działającej bazy migracja `05`; aplikacja czyta z tego widoku, więc **bez niej `/tastings` przestaje działać**. Dziennik nieudanych logowań z Lab 12 dopisuje migracja `06`; **bez niej logowanie przestaje działać**, bo każde sprawdzenie limitu prób czyta tę tabelę:
+Rezerwacje degustacji (widok bazy i terminy demonstracyjne) dopisuje do działającej bazy migracja `05`; aplikacja czyta z tego widoku, więc **bez niej `/tastings` przestaje działać**. Dziennik nieudanych logowań dopisuje migracja `06`; **bez niej logowanie przestaje działać**, bo każde sprawdzenie limitu prób czyta tę tabelę:
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05-tasting-availability.sql
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/06-login-security.sql
 ```
 
-Zmiany z Lab 12 dotyczą też obrazów (nginx z TLS i ustawienia PHP), więc po pobraniu kodu uruchom `docker compose up --build -d`.
+Zabezpieczenia (HTTPS, limit prób logowania) zmieniają też obrazy (nginx z TLS i ustawienia PHP), więc po pobraniu kodu uruchom `docker compose up --build -d`.
 
-Lab 13 dopisuje do działającej bazy dwie migracje: `07` (kolumna `wines.image_path` na zdjęcia) i `08` (kolumna `reservations.reminder_sent_at` dla zadania CRON). **Bez nich nie działa formularz wina, katalog win ani rezerwacje**, bo zapytania czytają te kolumny:
+Poczta, upload zdjęć i zadanie CRON dopisują do działającej bazy dwie migracje: `07` (kolumna `wines.image_path` na zdjęcia) i `08` (kolumna `reservations.reminder_sent_at` dla zadania CRON). **Bez nich nie działa formularz wina, katalog win ani rezerwacje**, bo zapytania czytają te kolumny:
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/07-wine-photos.sql
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/08-reservation-reminders.sql
 ```
 
-Po pobraniu kodu z Lab 13 uruchom `docker compose up --build -d`: obraz nginx ma nowe limity wysyłania plików, kontener `php` instaluje PHPMailera poleceniem `composer install`, a nowy kontener `cron` zaczyna wykonywać harmonogram.
+Po pobraniu kodu z pocztą, uploadem i CRON-em uruchom `docker compose up --build -d`: obraz nginx ma nowe limity wysyłania plików, kontener `php` instaluje PHPMailera poleceniem `composer install`, a nowy kontener `cron` zaczyna wykonywać harmonogram.
 
-Lab 14 dopisuje migracje `09` (tłumaczenia win i degustacji oraz kolumna `users.locale`) i `10` (waluty cen oraz migawka ceny w rezerwacjach). **Bez nich katalog win, degustacje, rejestracja i rezerwacje nie działają**, bo zapytania czytają nowe tabele i kolumny. Skrypty można uruchomić ponownie bez szkody:
+Wielojęzyczność i waluty dopisują migracje `09` (tłumaczenia win i degustacji oraz kolumna `users.locale`) i `10` (waluty cen oraz migawka ceny w rezerwacjach). **Bez nich katalog win, degustacje, rejestracja i rezerwacje nie działają**, bo zapytania czytają nowe tabele i kolumny. Skrypty można uruchomić ponownie bez szkody:
 
 ```bash
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/09-translations.sql
 docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/10-currencies.sql
 ```
+
+Kolejne dwie migracje to `11` (tabela `registration_attempts` do limitu rejestracji; **bez niej rejestracja kończy się błędem 500**) i `12` (połączenie roli właściciela winnicy z administratorem: konto właściciela dostaje rolę `ADMIN`, a rola `WINERY_OWNER` znika). Obie można uruchomić ponownie bez szkody:
+
+```bash
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/11-registration-limit.sql
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/12-merge-owner-into-admin.sql
+```
+
+Zmiany w nginx (przekierowanie z `APP_URL`, nagłówki `Content-Security-Policy` i `Permissions-Policy`) wymagają przebudowania obrazu: `docker compose up --build -d server`.
+
+## Zmienne środowiskowe
+
+Konfiguracja zależna od środowiska jest wyłącznie w pliku `.env` (wzór: `.env.example`, sam `.env` jest w `.gitignore`); w kodzie nie ma haseł ani adresów serwerów. Bez pliku `.env` Docker Compose używa tych samych wartości domyślnych co `.env.example`. Na produkcji wartości ustawia się w `.env` na serwerze albo w menedżerze sekretów, a kod się nie zmienia.
+
+| Zmienna | Znaczenie | Wartość lokalnie |
+|---|---|---|
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | baza, użytkownik i hasło PostgreSQL; `docker-compose.yaml` przekazuje je aplikacji jako `DB_NAME`, `DB_USER`, `DB_PASSWORD` (host `db`, port `5432` w sieci Dockera) | `app`, `app`, `app_password` |
+| `POSTGRES_PORT` | port PostgreSQL na komputerze (dla `psql`, DBeaver, pgAdmin poza Dockerem) | `5433` |
+| `FORCE_HTTPS` | `1`: port 8080 przekierowuje na HTTPS, ciasteczko sesji jest `Secure`, logowanie przez HTTP daje 403; `0`: praca przez `http://localhost:8080` | `1` |
+| `HTTPS_PORT` | port HTTPS na komputerze | `8443` |
+| `APP_URL` | adres aplikacji (bez końcowego `/`): linki w e-mailach i cel przekierowania z http na https; po zmianie `HTTPS_PORT` zmień też port w tym adresie | `https://localhost:8443` |
+| `MAIL_HOST`, `MAIL_PORT` | serwer SMTP | `mailpit`, `1025` |
+| `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` | logowanie do SMTP i szyfrowanie (`tls`, `ssl` albo puste) | puste |
+| `MAIL_FROM`, `MAIL_FROM_NAME` | nadawca wiadomości | `noreply@corvobianco.local`, `Corvo Bianco` |
+| `MAILPIT_PORT` | port panelu Mailpit | `8025` |
+| `PGADMIN_PORT`, `PGADMIN_DEFAULT_EMAIL`, `PGADMIN_DEFAULT_PASSWORD` | port i konto panelu pgAdmin | `5050`, `admin@example.com`, `admin123` |
+| `PGADMIN_CONTAINER_NAME` | nazwa kontenera pgAdmin; zmień ją, gdy na komputerze jest już kontener `pg-admin` z innego projektu | `pg-admin` |
+
+Wartości lokalne służą tylko do pracy na własnym komputerze. Na serwerze trzeba ustawić własne hasła (`POSTGRES_PASSWORD`, `PGADMIN_DEFAULT_PASSWORD`), prawdziwy serwer SMTP i `APP_URL` z domeną.
+
+## Import bazy i dane demonstracyjne
+
+**Automatycznie przy pierwszym starcie.** Gdy wolumen `pg-data` jest pusty, kontener `db` wykonuje po kolei skrypty `database/01`–`12`: schemat, indeksy, dane demonstracyjne (10 win, 3 degustacje, 4 konta), widok wolnych miejsc, tłumaczenia, waluty, limit rejestracji i połączenie roli właściciela z administratorem. Nic nie trzeba importować ręcznie.
+
+**Konta demonstracyjne** (hasło `Winiarz-2026!`, tylko do pracy lokalnej):
+
+| Konto | Rola | Co pokazuje |
+|---|---|---|
+| `gosc@corvo-bianco.example` | `GUEST` | rezerwacja i anulowanie degustacji, konto |
+| `piwniczy@corvo-bianco.example` | `CELLAR_MASTER` | dodawanie i edycja win, upload zdjęcia |
+| `admin@corvo-bianco.example` | `ADMIN` | usuwanie win, blokowanie i usuwanie kont gości |
+| `wlasciciel@corvo-bianco.example` | `ADMIN` | drugi administrator: pokazuje, że administrator zarządza innym administratorem, ale nie własnym kontem |
+
+**Terminy degustacji przed prezentacją.** Skrypt `05-tasting-availability.sql` dodaje terminy na sobotę bieżącego tygodnia i trzy kolejne, liczone od dnia, w którym uruchomiono bazę. Na świeżej instalacji terminy są więc zawsze aktualne. Jeśli wolumen bazy powstał kilka tygodni wcześniej albo baza pochodzi z importu pliku eksportu, przed demo dopisz nowe terminy (skrypt pomija już istniejące, więc można go uruchamiać wielokrotnie):
+
+```bash
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05-tasting-availability.sql
+```
+
+**Import z pliku.** Pełny eksport (schemat i dane demonstracyjne) jest w `database/export/vinokeep-export.sql`; polecenia importu i odświeżania eksportu są w sekcji „Eksport bazy danych”.
 
 ## Baza danych (PostgreSQL)
 
@@ -300,6 +369,13 @@ erDiagram
         varchar user_agent
         timestamptz attempted_at
     }
+    registration_attempts {
+        bigint id PK
+        varchar email
+        varchar ip_address
+        boolean notice_sent
+        timestamptz attempted_at
+    }
     tasting_session_availability {
         bigint session_id
         bigint tasting_id
@@ -312,22 +388,23 @@ erDiagram
     }
 ```
 
-`tasting_session_availability` to widok (nie tabela): łączy terminy z rezerwacjami i liczy wolne miejsca. `failed_logins` to dziennik bez kluczy obcych, bo wpis powstaje też dla adresów, których nie ma w `users`.
+`tasting_session_availability` to widok (nie tabela): łączy terminy z rezerwacjami i liczy wolne miejsca. `failed_logins` i `registration_attempts` to dzienniki bez kluczy obcych, bo wpis powstaje też dla adresów, których nie ma w `users`.
 
 | Tabela | Do czego służy | Najważniejsze reguły |
 |---|---|---|
-| `roles` | Role użytkowników (`GUEST`, `CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`) | unikalny `code` |
-| `users` | Konta; hasło tylko jako skrót z `password_hash()`, `is_blocked` zamyka logowanie, `locale` to język konta (Lab 14) | unikalny e-mail zapisany małymi literami, rola wymagana, tylko jedno konto z rolą `WINERY_OWNER` (częściowy indeks `users_single_owner_idx`) |
+| `roles` | Role użytkowników (`GUEST`, `CELLAR_MASTER`, `ADMIN`) | unikalny `code` |
+| `users` | Konta; hasło tylko jako skrót z `password_hash()`, `is_blocked` zamyka logowanie, `locale` to język konta | unikalny e-mail zapisany małymi literami, rola wymagana, tylko jedno konto z rolą `WINERY_OWNER` (częściowy indeks `users_single_owner_idx`) |
 | `wines` | Katalog win; cena to kwota w PLN, a napis „165 zł” składa aplikacja | `category` tylko `red`, `white`, `rose`, `sparkling`; cena od 0; moc alkoholu w zakresie 0–25; to samo wino i rocznik nie mogą się powtórzyć |
 | `wine_pairings` | Potrawy pasujące do wina (relacja 1:N) | kolejność w `sort_order`, usunięcie wina usuwa jego potrawy |
-| `wine_translations` | Wersje językowe nazwy, opisu, aromatu, smaku i potraw wina (Lab 14), klucz `(wine_id, locale)` | pole `NULL` oznacza „użyj wersji podstawowej (polskiej)”, usunięcie wina usuwa tłumaczenia |
-| `tasting_translations` | Wersje językowe nazwy, plakietki i opisu degustacji (Lab 14), klucz `(tasting_id, locale)` | jak wyżej |
+| `wine_translations` | Wersje językowe nazwy, opisu, aromatu, smaku i potraw wina, klucz `(wine_id, locale)` | pole `NULL` oznacza „użyj wersji podstawowej (polskiej)”, usunięcie wina usuwa tłumaczenia |
+| `tasting_translations` | Wersje językowe nazwy, plakietki i opisu degustacji, klucz `(tasting_id, locale)` | jak wyżej |
 | `tastings` | Rodzaje degustacji z oferty | unikalna nazwa, czas, liczba osób i cena dodatnie |
 | `tasting_wines` | Wina podawane na degustacji (relacja M:N) | klucz główny złożony z obu kluczy obcych |
 | `tasting_sessions` | Terminy degustacji z liczbą miejsc | jeden termin na degustację i godzinę |
-| `reservations` | Rezerwacje gości na terminy; od Lab 14 z migawką ceny: cena za osobę w PLN, waluta, kurs i `total_amount` (kolumna generowana: miejsca × cena × kurs, zaokrąglone do 2 miejsc) | 1–12 miejsc, status `confirmed` lub `cancelled`, jedna rezerwacja użytkownika na termin, waluta z tabeli `currencies` (`RESTRICT`), kurs dodatni |
-| `failed_logins` | Dziennik nieudanych prób logowania (Lab 12): adres e-mail małymi literami, IP, powód, przeglądarka i czas; bez haseł | powód tylko `invalid_credentials` albo `account_blocked`, indeks `(email, ip_address, attempted_at)` do limitu prób |
-| `currencies` | Słownik walut cen (Lab 14): kod ISO, symbol i kurs względem PLN (ile jednostek waluty przypada na 1 zł), kolejność w przełączniku | kod trzy wielkie litery, kurs dodatni, złoty zawsze 1; kursy wpisuje się ręcznie (`UPDATE currencies SET rate_per_pln = … WHERE code = 'EUR'`) |
+| `reservations` | Rezerwacje gości na terminy z migawką ceny: cena za osobę w PLN, waluta, kurs i `total_amount` (kolumna generowana: miejsca × cena × kurs, zaokrąglone do 2 miejsc) | 1–12 miejsc, status `confirmed` lub `cancelled`, jedna rezerwacja użytkownika na termin, waluta z tabeli `currencies` (`RESTRICT`), kurs dodatni |
+| `failed_logins` | Dziennik nieudanych prób logowania: adres e-mail małymi literami, IP, powód, przeglądarka i czas; bez haseł | powód tylko `invalid_credentials` albo `account_blocked`, indeks `(email, ip_address, attempted_at)` do limitu prób |
+| `registration_attempts` | Próby rejestracji, które przeszły walidację: adres e-mail małymi literami, IP, czy do właściciela adresu poszła wiadomość, czas; bez haseł | indeksy `(ip_address, attempted_at)` do limitu z IP i częściowy `(email, attempted_at) WHERE notice_sent` do limitu wiadomości |
+| `currencies` | Słownik walut cen: kod ISO, symbol i kurs względem PLN (ile jednostek waluty przypada na 1 zł), kolejność w przełączniku | kod trzy wielkie litery, kurs dodatni, złoty zawsze 1; kursy wpisuje się ręcznie (`UPDATE currencies SET rate_per_pln = … WHERE code = 'EUR'`) |
 
 Aplikacja czyta `wines`, `wine_pairings`, `tastings`, `tasting_wines` i `tasting_sessions`, a `users` i `roles` ma w repozytorium użytkowników. `reservations` zapisuje transakcja rezerwacji (patrz „Rezerwacje degustacji”), a wolne miejsca w terminach liczy widok `tasting_session_availability`. Każdy klucz obcy ma jawną akcję `ON DELETE` i `ON UPDATE`: potrawy i powiązania degustacji znikają razem z rodzicem (`CASCADE`), a rola i termin z rezerwacjami nie mogą zostać usunięte (`RESTRICT`). Limit miejsc w terminie nie da się zapisać w `CHECK` (zależy od innych wierszy), więc pilnuje go transakcja w aplikacji z blokadą wiersza terminu.
 
@@ -340,13 +417,15 @@ Indeksy poza kluczami głównymi i ograniczeniami `UNIQUE` (PostgreSQL nie tworz
 | `database/01-schema.sql` | tabele, klucze i ograniczenia |
 | `database/02-indexes.sql` | indeksy |
 | `database/03-seed.sql` | dane demonstracyjne: 3 role, 3 konta, 10 win z potrawami, 3 degustacje z terminami i 2 rezerwacje |
-| `database/04-user-administration.sql` | Lab 11: rola `ADMIN`, kolumna `users.is_blocked`, indeks jednego właściciela i konto demonstracyjne administratora; można go uruchomić ponownie bez szkody |
-| `database/05-tasting-availability.sql` | Lab 8 i 11: widok `tasting_session_availability` (zajęte i wolne miejsca w terminie) oraz terminy demonstracyjne na najbliższe cztery soboty (liczone od bieżącego tygodnia); można go uruchomić ponownie bez szkody |
-| `database/06-login-security.sql` | Lab 12: tabela `failed_logins` (dziennik nieudanych logowań: adres e-mail, IP, powód, przeglądarka, czas; bez haseł) z indeksami pod limit prób; można go uruchomić ponownie bez szkody |
-| `database/07-wine-photos.sql` | Lab 13: kolumna `wines.image_path` (ścieżka zdjęcia względem `public/`, `NULL` = brak zdjęcia) z ograniczeniem CHECK dopuszczającym tylko ścieżki w kształcie `uploads/wines/<32 znaki hex>.jpg|png`; można go uruchomić ponownie bez szkody |
-| `database/08-reservation-reminders.sql` | Lab 13: kolumna `reservations.reminder_sent_at` (kiedy przejęto rezerwację do przypomnienia) i częściowy indeks rezerwacji czekających na przypomnienie; można go uruchomić ponownie bez szkody |
-| `database/09-translations.sql` | Lab 14: kolumna `users.locale` (język konta), tabele `wine_translations` i `tasting_translations` oraz angielskie wersje 10 win i 3 degustacji demonstracyjnych; można go uruchomić ponownie bez szkody |
-| `database/10-currencies.sql` | Lab 14 (funkcja dodatkowa): tabela `currencies` (PLN, EUR, USD z kursami demonstracyjnymi) oraz migawka ceny w `reservations` (`price_per_person_pln`, `currency_code`, `rate_per_pln`, generowane `total_amount`); istniejące rezerwacje dostają cenę z degustacji, walutę PLN i kurs 1; można go uruchomić ponownie bez szkody |
+| `database/04-user-administration.sql` | rola `ADMIN`, kolumna `users.is_blocked`, indeks jednego właściciela (usunięty w `12`) i konto demonstracyjne administratora; można go uruchomić ponownie bez szkody |
+| `database/05-tasting-availability.sql` | widok `tasting_session_availability` (zajęte i wolne miejsca w terminie) oraz terminy demonstracyjne na najbliższe cztery soboty (liczone od bieżącego tygodnia); można go uruchomić ponownie bez szkody |
+| `database/06-login-security.sql` | tabela `failed_logins` (dziennik nieudanych logowań: adres e-mail, IP, powód, przeglądarka, czas; bez haseł) z indeksami pod limit prób; można go uruchomić ponownie bez szkody |
+| `database/07-wine-photos.sql` | kolumna `wines.image_path` (ścieżka zdjęcia względem `public/`, `NULL` = brak zdjęcia) z ograniczeniem CHECK dopuszczającym tylko ścieżki w kształcie `uploads/wines/<32 znaki hex>.jpg|png`; można go uruchomić ponownie bez szkody |
+| `database/08-reservation-reminders.sql` | kolumna `reservations.reminder_sent_at` (kiedy przejęto rezerwację do przypomnienia) i częściowy indeks rezerwacji czekających na przypomnienie; można go uruchomić ponownie bez szkody |
+| `database/09-translations.sql` | kolumna `users.locale` (język konta), tabele `wine_translations` i `tasting_translations` oraz angielskie wersje 10 win i 3 degustacji demonstracyjnych; można go uruchomić ponownie bez szkody |
+| `database/10-currencies.sql` | funkcja dodatkowa: tabela `currencies` (PLN, EUR, USD z kursami demonstracyjnymi) oraz migawka ceny w `reservations` (`price_per_person_pln`, `currency_code`, `rate_per_pln`, generowane `total_amount`); istniejące rezerwacje dostają cenę z degustacji, walutę PLN i kurs 1; można go uruchomić ponownie bez szkody |
+| `database/11-registration-limit.sql` | tabela `registration_attempts` (limit rejestracji z jednego IP i wiadomości do właściciela zajętego adresu); można go uruchomić ponownie bez szkody |
+| `database/12-merge-owner-into-admin.sql` | połączenie roli właściciela winnicy z administratorem: konta `WINERY_OWNER` dostają rolę `ADMIN`, znika indeks „jeden właściciel” i sama rola; można go uruchomić ponownie bez szkody |
 
 Katalog `database/` jest zamontowany w kontenerze `db` jako `/docker-entrypoint-initdb.d`. PostgreSQL wykonuje te pliki **tylko raz, przy pierwszym starcie z pustym wolumenem** `pg-data`, w kolejności nazw. Jeśli wolumen już istnieje (baza była uruchomiona wcześniej), załaduj schemat ręcznie. Ścieżki wskazują plik wewnątrz kontenera, więc polecenia działają w każdej powłoce:
 
@@ -359,7 +438,7 @@ docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 \
 
 Skrypty 01–03 nie są powtarzalne (tworzą tabele), a `04`–`09` są. Aby zacząć od zera i skasować dane bazy: `docker compose down -v`, a potem `docker compose up -d`.
 
-### Warstwa danych (Lab 8)
+### Warstwa danych
 
 Wynik zapytania (tablica z `FETCH_ASSOC`) zamieniamy ręcznie na obiekt w repozytorium, więc widoki i kontrolery nie znają nazw kolumn. Mapowanie jest ręczne, a nie przez `FETCH_CLASS`, bo `FETCH_CLASS` omija konstruktor i wymaga publicznych, modyfikowalnych pól, a nasze obiekty są niezmienne (`readonly`) i mają typy w konstruktorze.
 
@@ -380,14 +459,14 @@ Repozytoria (interfejs plus implementacja dla PostgreSQL):
 | `TastingRepositoryInterface` | `PostgresTastingRepository` | `tasting_wines JOIN wines` oraz widok `tasting_session_availability` (terminy z wolnymi miejscami: `findUpcomingSessions`, `findSession`) |
 | `ReservationRepositoryInterface` | `PostgresReservationRepository` | `book()` i `cancel()` w transakcji z `SELECT ... FOR UPDATE`, `findConfirmedByUser()`; błędy biznesowe jako `ReservationException` z powodem |
 
-Kontrolery dostają repozytorium przez konstruktor (domyślnie wersję dla PostgreSQL), więc w testach i w kolejnych laboratoriach można je podmienić. Formatowanie cen, liczb, czasu trwania i dat w jednym miejscu robi `App\Service\Formatter` (według języka interfejsu).
+Kontrolery dostają repozytorium przez konstruktor (domyślnie wersję dla PostgreSQL), więc w testach i przy innym źródle danych można je podmienić. Formatowanie cen, liczb, czasu trwania i dat w jednym miejscu robi `App\Service\Formatter` (według języka interfejsu).
 
 Skrypty pokazowe uruchamiane w kontenerze `php`:
 
 ```bash
 docker compose exec php php bin/demo-repositories.php   # Email, użytkownicy z rolą, degustacje z terminami (konto demo jest od razu usuwane)
 docker compose exec php php bin/demo-auth.php           # rejestracja ze skrótem hasła, logowanie, uprawnienia ról (konto demo jest od razu usuwane)
-docker compose exec php php bin/demo-security.php       # Lab 12: singleton, prepared statements, minimalne dane konta, limit prób i dziennik (konto demo jest od razu usuwane)
+docker compose exec php php bin/demo-security.php       # singleton, prepared statements, minimalne dane konta, limit prób i dziennik (konto demo jest od razu usuwane)
 ```
 
 ### Sprawdzenie połączenia i bazy
@@ -419,7 +498,7 @@ docker compose exec php php bin/demo-wines-crud.php cleanup   # usuwa wina demo
 
 ### Konta demonstracyjne
 
-Skrypty `03-seed.sql` i `04-user-administration.sql` tworzą cztery konta (`gosc@corvo-bianco.example`, `piwniczy@corvo-bianco.example`, `admin@corvo-bianco.example`, `wlasciciel@corvo-bianco.example`) z hasłem `Winiarz-2026!`. To dane wyłącznie do lokalnego rozwoju. Można nimi zalogować się na `/login`: `gosc@` ma rolę `GUEST`, `piwniczy@` rolę `CELLAR_MASTER`, `admin@` rolę `ADMIN`, a `wlasciciel@` rolę `WINERY_OWNER`. Konta zakładane przez `/register` zawsze mają rolę `GUEST`; wyższe role nadaje się w bazie, np. `UPDATE users SET role_id = (SELECT id FROM roles WHERE code = 'CELLAR_MASTER') WHERE email = '...'`, a rolę administratora może też nadać właściciel w panelu `/admin/users`.
+Skrypty `03-seed.sql` i `04-user-administration.sql` tworzą cztery konta (`gosc@corvo-bianco.example`, `piwniczy@corvo-bianco.example`, `admin@corvo-bianco.example`, `wlasciciel@corvo-bianco.example`) z hasłem `Winiarz-2026!`. To dane wyłącznie do lokalnego rozwoju. Można nimi zalogować się na `/login`: `gosc@` ma rolę `GUEST`, `piwniczy@` rolę `CELLAR_MASTER`, a `admin@` i `wlasciciel@` rolę `ADMIN`. Konta zakładane przez `/register` zawsze mają rolę `GUEST`; wyższe role nadaje administrator w panelu `/admin/users` albo polecenie w bazie, np. `UPDATE users SET role_id = (SELECT id FROM roles WHERE code = 'CELLAR_MASTER') WHERE email = '...'`.
 
 ## Debugowanie (Xdebug)
 
@@ -463,10 +542,10 @@ W PhpStorm wystarczy w ustawieniach PHP dodać serwer `localhost:8443` (lub `loc
 my-app/
 ├── bin/
 │   ├── demo-auth.php        # pokaz uwierzytelniania: rejestracja, logowanie, uprawnienia ról
-│   ├── demo-security.php    # pokaz zabezpieczeń z Lab 12: singleton, limit prób, dziennik nieudanych logowań
+│   ├── demo-security.php    # pokaz zabezpieczeń: singleton, limit prób, dziennik nieudanych logowań
 │   ├── demo-repositories.php # pokaz warstwy danych: użytkownicy, Value Object Email, degustacje
 │   ├── demo-wines-crud.php  # pokaz operacji CRUD na repozytorium win (DTO WineData)
-│   └── send-tasting-reminders.php # zadanie CRON z Lab 13: przypomnienia o degustacjach (--within, --dry-run)
+│   └── send-tasting-reminders.php # zadanie CRON: przypomnienia o degustacjach (--within, --dry-run)
 ├── config/
 │   ├── content.php          # wszystkie teksty i dane marki po polsku (język domyślny), także treść e-maili (klucze mail.*)
 │   ├── content.en.php       # tłumaczenie angielskie, nakładane na polski katalog (brakujący klucz zostaje po polsku)
@@ -482,9 +561,10 @@ my-app/
 │   ├── errors/413.html      # statyczna strona „plik za duży”, serwowana przez nginx (error_page 413)
 │   ├── uploads/wines/       # zdjęcia win wgrane z formularza (poza gitem; w repozytorium tylko .gitkeep)
 │   ├── css/style.css        # design system „Terroir & Heritage Luxe”, tokeny obu motywów
+│   ├── js/theme-init.js     # motyw przed pierwszym renderem (ładowany synchronicznie w <head>, plik zamiast skryptu inline ze względu na CSP)
 │   ├── js/theme.js          # przełącznik motywu jasny/ciemny/systemowy
 │   ├── js/app.js            # punkt wejścia JavaScriptu (moduł ES), uruchamia moduły z js/modules/
-│   ├── js/modules/          # walidacja formularzy, pokaż hasło, licznik znaków, wyszukiwarka win, wspólny klient API i helper DOM
+│   ├── js/modules/          # walidacja formularzy, pokaż hasło, licznik znaków, wyszukiwarka win, zwijane menu na telefonie, wspólny klient API i helper DOM
 │   ├── js/users.js          # panel użytkowników (Fetch API), ładowany tylko na /admin/users
 │   ├── js/reservations.js   # rezerwacje terminów (Fetch API), ładowany tylko na /tastings
 │   └── views/               # widoki *.html.php (sam element <main>)
@@ -520,7 +600,7 @@ my-app/
 ├── composer.json            # zależność phpmailer/phpmailer i autoloading PSR-4
 ├── composer.lock            # dokładne wersje zależności (powstaje przy pierwszym composer install w Dockerze)
 ├── .env.example             # wzór konfiguracji; własny .env jest poza gitem
-└── AGENTS.MD                # zasady pracy z asystentem AI
+└── AGENTS.md                # zasady pracy z asystentem AI
 ```
 
 Przepływ żądania: nginx → `public/index.php` → `Routing` → kontroler → widok. Kontroler przekazuje do widoku dane, a teksty pobiera przez `$t('klucz')` z `config/content.php`. Widok zwraca tylko `<main>`, a resztę strony dokłada `layout.html.php`.
@@ -536,7 +616,7 @@ Wygląd obu motywów opisują zmienne CSS w `public/css/style.css`: motyw jasny 
 
 ## Responsywność
 
-Układ jest mobile-first: bazowe style dotyczą telefonu, a jedna reguła `@media (min-width: 64rem)` dokłada układ komputerowy (nagłówek w jednym wierszu, szersze kolumny). Pośrednie szerokości, w tym tablet, obsługują elastyczne układy: siatki `repeat(auto-fit, minmax(…, 1fr))` same dobierają liczbę kolumn kart (jedna na telefonie, dwie na tablecie 768 px, trzy lub cztery na komputerze), a kontener `.page` ma szerokość `min(100% - marginesy, maksimum)`. Dlatego osobny punkt przełamania dla tabletu nie jest potrzebny.
+Układ jest mobile-first: bazowe style dotyczą telefonu, a jedna reguła `@media (min-width: 64rem)` dokłada układ komputerowy (nagłówek w jednym wierszu, szersze kolumny). Na telefonie nawigacja i przełączniki języka, waluty i motywu są schowane za przyciskiem „Menu” (`public/js/modules/mobile-menu.js`, `aria-expanded`, zamykanie klawiszem Escape), więc nagłówek ma ok. 100 px zamiast niemal 300 px; bez JavaScriptu menu jest zawsze rozwinięte, a na komputerze przycisku nie ma. Pośrednie szerokości, w tym tablet, obsługują elastyczne układy: siatki `repeat(auto-fit, minmax(…, 1fr))` same dobierają liczbę kolumn kart (jedna na telefonie, dwie na tablecie 768 px, trzy lub cztery na komputerze), a kontener `.page` ma szerokość `min(100% - marginesy, maksimum)`. Dlatego osobny punkt przełamania dla tabletu nie jest potrzebny.
 
 Sprawdzono 13 widoków (strony publiczne, logowanie, rejestracja, konto, panel użytkowników, formularze win, strona 404) przy szerokościach 320, 360, 375, 390, 414, 768 i 1280 px oraz poziomo na telefonie (667×375), w obu językach i motywach: brak poziomego przewijania i elementów wystających poza ekran, a pola formularzy mają co najmniej 16 px (przeglądarki mobilne nie powiększają strony po kliknięciu). Zrzuty telefonu i komputera są w sekcji „Zrzuty ekranu”.
 
@@ -546,12 +626,12 @@ Sprawdzono 13 widoków (strony publiczne, logowanie, rejestracja, konto, panel u
 |---|---|---|
 | GET | `/` | Strona główna |
 | GET | `/wines` | Katalog win; opcjonalny filtr `?type=red`, `white`, `rose` albo `sparkling` (inna wartość daje 400; strona błędu ma link „Zobacz wszystkie wina”) |
-| GET | `/wines/new` | Formularz nowego wina (`CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`); musi być zarejestrowana przed `/wines/{id}` |
+| GET | `/wines/new` | Formularz nowego wina (`CELLAR_MASTER`, `ADMIN`); musi być zarejestrowana przed `/wines/{id}` |
 | POST | `/wines` | Zapis nowego wina: błędy wracają do formularza (422), sukces przekierowuje na stronę wina |
 | GET | `/wines/{id}` | Strona wina z opisem, notatkami degustacyjnymi i propozycjami potraw; `id` niebędące dodatnią liczbą daje 400, a nieistniejące wino 404 |
-| GET | `/wines/{id}/edit` | Formularz edycji wina (`CELLAR_MASTER`, `ADMIN`, `WINERY_OWNER`) |
+| GET | `/wines/{id}/edit` | Formularz edycji wina (`CELLAR_MASTER`, `ADMIN`); w wersji angielskiej edytuje tłumaczenie |
 | POST | `/wines/{id}/edit` | Zapis zmian w winie |
-| POST | `/wines/{id}/delete` | Usunięcie wina (`ADMIN`, `WINERY_OWNER`) |
+| POST | `/wines/{id}/delete` | Usunięcie wina (`ADMIN`) |
 | GET | `/currency/{code}` | Zmiana waluty cen (`PLN`, `EUR`, `USD`, wielkość liter bez znaczenia): zapisuje ciasteczko `currency` i przekierowuje (303) na adres z `?return=`, o ile jest lokalny; nieznany kod daje 404 |
 | GET | `/language/{code}` | Zmiana języka (`pl` albo `en`): zapisuje ciasteczko `lang` i przekierowuje (303) na adres z `?return=`, o ile jest lokalny; nieznany kod daje 404 |
 | GET | `/tastings` | Degustacje |
@@ -562,11 +642,11 @@ Sprawdzono 13 widoków (strony publiczne, logowanie, rejestracja, konto, panel u
 | POST | `/register` | Rejestracja: błędy formatu wracają do formularza (422); nowy i już zajęty adres kończą się tym samym przekierowaniem na `/login?registered=1&mail=sent` (albo `failed`) i tymi samymi komunikatami |
 | POST | `/logout` | Wylogowanie (token CSRF), przekierowanie na `/login?logged_out=1` |
 | GET | `/account` | Konto zalogowanego użytkownika (bez logowania 401) |
-| GET | `/admin/users` | Panel użytkowników (`ADMIN`, `WINERY_OWNER`); bez logowania 401, z inną rolą 403 |
+| GET | `/admin/users` | Panel użytkowników (`ADMIN`); bez logowania 401, z inną rolą 403 |
 | GET | `/api/users` | JSON z listą kont i flagami `canBlock`, `canDelete`, `canChangeRole` |
 | DELETE | `/api/users/{id}` | Usunięcie konta (204); token w nagłówku `X-CSRF-Token` |
 | PATCH | `/api/users/{id}/block` | Blokada albo odblokowanie konta, ciało `{"blocked": true}` |
-| PATCH | `/api/users/{id}/role` | Zmiana roli (`GUEST`, `CELLAR_MASTER`, `ADMIN`), ciało `{"role": "ADMIN"}`; tylko `WINERY_OWNER` |
+| PATCH | `/api/users/{id}/role` | Zmiana roli (`GUEST`, `CELLAR_MASTER`, `ADMIN`), ciało `{"role": "ADMIN"}`; `ADMIN`, nie dla własnego konta (422) |
 | GET | `/api/tasting-sessions` | JSON z najbliższymi terminami i wolnymi miejscami; dla zalogowanego także jego rezerwacja (`myReservation`) |
 | POST | `/api/reservations` | Rezerwacja miejsc, ciało `{"sessionId": 5, "seats": 2}` (201); wymaga logowania i nagłówka `X-CSRF-Token` |
 | DELETE | `/api/reservations/{id}` | Anulowanie własnej rezerwacji (200 ze stanem terminu) |
@@ -590,14 +670,14 @@ Formularze logowania, rejestracji i wina działają tak samo:
 - `POST` jest obsługiwany w `SecurityController` (logowanie, rejestracja) i `WineManagementController` (wina), a wartości z `$_POST` czyta `AppController::postString()` (pole z tablicą, np. `email[]=x`, traktowane jest jak puste),
 - przy błędzie kontroler odsyła formularz z kodem **422**, komunikatami przy polach i wpisanym e-mailem; haseł nigdy nie odsyła,
 - komunikaty są powiązane z polami przez `aria-describedby` i `aria-invalid`, a nad formularzem jest podsumowanie błędów z linkami do pól,
-- formularze mają `novalidate`, żeby przeglądarka nie pokazywała własnych dymków; komunikaty pochodzą z serwera, a przy włączonym JavaScripcie pokazuje je wcześniej `public/js` (sekcja „JavaScript (Lab 10)”),
+- formularze mają `novalidate`, żeby przeglądarka nie pokazywała własnych dymków; komunikaty pochodzą z serwera, a przy włączonym JavaScripcie pokazuje je wcześniej `public/js` (sekcja „JavaScript”),
 - przy poprawnych danych kontroler odpowiada przekierowaniem **303** (wzorzec Post/Redirect/Get), więc odświeżenie strony nie wysyła formularza drugi raz.
 
 Reguły pól są zapisane raz, tekstem, np. `['required', 'max_length:254']`, w stałych kontrolera (`SecurityController::REGISTER_RULES`, `WineManagementController::fieldRules()`). Serwer stosuje je przez `Validator::withRules()`, a widok wypisuje ten sam zapis w atrybucie `data-rules` pola, z którego korzysta JavaScript. Dzięki temu serwer i przeglądarka sprawdzają te same reguły i nie trzeba ich utrzymywać w dwóch miejscach.
 
 Limity pól: e-mail do 254 znaków, hasło od 8 do 64 znaków (i najwyżej 72 bajty, bo tyle uwzględnia bcrypt), z literą, cyfrą i znakiem specjalnym. W formularzu wina liczby przyjmują przecinek lub kropkę (cena do 2 miejsc po przecinku, moc alkoholu do 1), rocznik to 1900–2100, a potrawy wpisuje się po jednej w wierszu (najwyżej 10).
 
-## JavaScript (Lab 10)
+## JavaScript
 
 JavaScript jest dodatkiem do działającej strony (progressive enhancement): bez niego formularze waliduje serwer, a katalog win filtrują linki rodzajów. Layout ładuje `public/js/app.js` jako moduł ES (`<script type="module">`), który wykonuje się po zbudowaniu dokumentu, tak jak skrypt z atrybutem `defer`. `app.js` tylko wywołuje moduły z `public/js/modules/`, a każdy z nich szuka własnych elementów i nic nie robi, gdy ich nie ma.
 
@@ -623,17 +703,17 @@ Jak działa walidacja w przeglądarce:
 
 Wyszukiwarka w `/wines` jest ukryta (`hidden`), dopóki skrypt jej nie pokaże, a liczba wyników trafia do regionu `role="status"`; szuka w nazwie, rodzaju, szczepie i opisie karty, w obrębie kategorii wybranej linkiem filtra.
 
-## Fetch API i panel użytkowników (Lab 11)
+## Fetch API i panel użytkowników
 
 Panel `/admin/users` (`AdminController::index`) zwraca tylko szkielet strony. `public/js/users.js` (moduł ładowany tylko na tej stronie, wykonuje się po zbudowaniu dokumentu jak `defer`) pobiera listę przez `fetch('/api/users')`, rysuje wiersze i wysyła zmiany bez przeładowania strony.
 
 - **API** (`UserApiController`): `GET /api/users`, `DELETE /api/users/{id}`, `PATCH /api/users/{id}/block`, `PATCH /api/users/{id}/role`. Router dostał metody `patch()` i `delete()`, a `AppController` pomocniki `json()`, `noContent()` (204), `jsonBody()` i `requireValidCsrfHeader()`.
-- **Kody odpowiedzi:** 200 z JSON, 204 po usunięciu, 400 (zły identyfikator lub treść), 401 (brak sesji albo konto zablokowane), 403 (rola, token CSRF, konto właściciela, administrator dla nie-właściciela), 404 (brak konta), 422 (własne konto, nieprawidłowe dane).
+- **Kody odpowiedzi:** 200 z JSON, 204 po usunięciu, 400 (zły identyfikator lub treść), 401 (brak sesji albo konto zablokowane), 403 (rola, token CSRF), 404 (brak konta), 422 (własne konto, nieprawidłowe dane).
 - **Stany interfejsu:** wczytywanie, lista, pusta lista, błąd sieci (z limitem czasu 15 s) i błąd odpowiedzi API, oba z przyciskiem „Spróbuj ponownie”. Kontrolki wiersza są wyłączone na czas żądania, a po akcji fokus wraca na przycisk. Usuwanie wymaga potwierdzenia w wierszu (przycisk zamienia się w pytanie), wynik akcji czyta region `role="status"`.
 - **Bezpieczeństwo:** każda akcja zaczyna się od `requirePermission()` (401 i 403), potem sprawdzany jest token z nagłówka `X-CSRF-Token`. Flagi `canBlock`, `canDelete` i `canChangeRole` w odpowiedzi tylko ukrywają przyciski, a reguły i tak sprawdza `UserAdminService` przy każdej akcji. Odpowiedzi mają `Cache-Control: no-store` i nie zawierają skrótów haseł.
 - **Teksty:** wszystkie napisy panelu są w `config/content.php` (`admin`, `roles`, `api_errors`); sekcje `admin` i `roles` layout przekazuje do JS w bloku `#js-messages`.
 
-## Rezerwacje degustacji (Lab 8 i 11)
+## Rezerwacje degustacji
 
 Strona `/tastings` nadal jest renderowana po stronie serwera (lista ofert i terminów działa bez JavaScriptu). Zalogowany użytkownik dostaje dodatkowo token CSRF w atrybucie `data-csrf-token`, a moduł `public/js/reservations.js` dokłada do każdego terminu formularz rezerwacji albo przycisk anulowania. Rezerwacja wymaga JavaScriptu: formularza bez skryptu nie ma.
 
@@ -644,7 +724,7 @@ Strona `/tastings` nadal jest renderowana po stronie serwera (lista ofert i term
 - **Interfejs:** pole liczby osób ma `max` równe mniejszej z wartości: limit grupy i wolne miejsca, formularz jest też sprawdzany po stronie serwera. Na czas żądania kontrolki są wyłączone, a fokus zostaje na nowym przycisku. Po odpowiedzi 409 lub 404 skrypt sam pobiera aktualne terminy, żeby pokazać prawdziwą liczbę miejsc; odświeża je też, gdy karta przeglądarki znów staje się widoczna.
 - **Dane demonstracyjne:** terminy z `03-seed.sql` kończą się 13.12.2026, więc `05` dodaje cztery najbliższe soboty (dla każdej degustacji, bez duplikatów).
 
-## Uwierzytelnianie i sesje (Lab 9)
+## Uwierzytelnianie i sesje
 
 **Sesja.** `App\Service\Session::start()` konfiguruje ciasteczko sesji raz, w `public/index.php`, zanim ruszy routing: bez daty ważności (znika z zamknięciem przeglądarki), `HttpOnly` (niedostępne dla JavaScriptu), `SameSite=Lax` i `Secure` (przeglądarka nie wyśle ciasteczka przez HTTP); `use_strict_mode` odrzuca identyfikator sesji wymyślony przez klienta. W sesji jest tylko `user` (id, e-mail, nazwa, rola, czas logowania) i token CSRF, nigdy hasło ani jego skrót.
 
@@ -666,12 +746,11 @@ Strona `/tastings` nadal jest renderowana po stronie serwera (lista ofert i term
 |------|-------------|
 | `GUEST` | przeglądanie win i degustacji |
 | `CELLAR_MASTER` | dodatkowo `ManageWines`: dodawanie i edycja win |
-| `ADMIN` | dodatkowo `DeleteWines` i `ManageUsers`: usuwanie win oraz panel kont (blokowanie i usuwanie użytkowników) |
-| `WINERY_OWNER` | jak `ADMIN`, a dodatkowo `ManageAdmins`: nadaje i odbiera rolę administratora, blokuje i usuwa administratorów |
+| `ADMIN` | dodatkowo `DeleteWines` i `ManageUsers`: usuwanie win oraz panel kont (blokowanie, usuwanie i nadawanie ról wszystkim kontom poza własnym, także innym administratorom) |
 
 Akcje chronione zaczynają się od `requireLogin()`, `requireUser()` albo `requirePermission()` z `AppController`: brak sesji daje **401**, a rola bez uprawnienia **403**. `requirePermission()` czyta użytkownika z bazy, więc zmiana roli albo usunięcie konta działa od razu, bez czekania na wygaśnięcie sesji. Widoki ukrywają przyciski (Dodaj, Edytuj, Usuń) na podstawie roli z sesji, ale to tylko wygoda: o dostępie decyduje serwer, więc ręczne wpisanie adresu też kończy się 401 albo 403.
 
-**Administratorzy i właściciel.** Właściciel winnicy ma wszystkie uprawnienia administratora, ale jest tylko jeden: częściowy indeks UNIQUE w bazie nie pozwala nadać tej roli drugiej osobie, a API nie ma operacji, która by to robiła (roli `WINERY_OWNER` nie da się nadać ani odebrać). Administratorów może być wielu: właściciel deleguje tę rolę przyciskiem w panelu (`PATCH /api/users/{id}/role`). Reguły są w jednym miejscu, `UserAdminService`: nie można blokować, usuwać ani zmieniać roli własnego konta (422), konto właściciela jest nietykalne (403), kontami administratorów zarządza tylko właściciel (403), a rolę nadaje tylko właściciel.
+**Administratorzy.** Dawna rola właściciela winnicy (`WINERY_OWNER`) różniła się od administratora tylko zarządzaniem innymi administratorami, więc została z nim połączona (`database/12-merge-owner-into-admin.sql`: konto właściciela dostało rolę `ADMIN`, zniknął indeks „jeden właściciel” i sama rola). Administratorów może być wielu i każdy zarządza wszystkimi kontami w panelu (`PATCH /api/users/{id}/role`, `/block`, `DELETE`). Reguły są w jednym miejscu, `UserAdminService`: kontami zarządza tylko `ADMIN` (403), a własnego konta nie można zablokować, usunąć ani zdegradować (422). Dzięki temu w systemie zawsze zostaje co najmniej jeden administrator.
 
 **Blokada konta.** `users.is_blocked` zamyka logowanie: po poprawnym haśle użytkownik dostaje 403 z osobnym komunikatem (przy złym haśle nadal ogólny, więc nie ujawnia, że konto istnieje). Blokada działa od razu także na aktywną sesję, bo `requireUser()` czyta konto z bazy i przy zablokowanym kończy sesję (401).
 
@@ -692,15 +771,18 @@ Akcje chronione zaczynają się od `requireLogin()`, `requireUser()` albo `requi
 | Open redirect | `redirect()` przyjmuje tylko ścieżki wewnętrzne (zaczynające się od jednego `/`) |
 | Wycieki informacji | błędy techniczne tylko w logu, użytkownik widzi ogólną stronę 500 |
 
-Limit prób logowania i HTTPS opisuje sekcja „Bezpieczeństwo (Lab 12)”. Nie ma jeszcze limitu czasu bezczynności sesji; to możliwe usprawnienie na później.
+Limit prób logowania i HTTPS opisuje sekcja „Bezpieczeństwo — Security Bingo”. Nie ma jeszcze limitu czasu bezczynności sesji; to możliwe usprawnienie na później.
 
-## Bezpieczeństwo (Lab 12)
+## Bezpieczeństwo — Security Bingo
 
-Lab 12 to „Security Bingo”: 25 punktów (A1–E5), a przy każdym ma być dowód, że zabezpieczenie istnieje. Poniżej jest tabela dowodów: co robi kod, gdzie to jest i jak to sprawdzić. Poleceniem `docker compose exec php php bin/demo-security.php` można obejrzeć na żywo singleton, prepared statements, minimalny zestaw danych konta, skrót hasła, limit prób i dziennik (skrypt sprząta po sobie).
+„Security Bingo” to 25 punktów (A1–E5), a przy każdym ma być dowód, że zabezpieczenie istnieje. Poniżej jest tabela dowodów: co robi kod, gdzie to jest i jak to sprawdzić. Poleceniem `docker compose exec php php bin/demo-security.php` można obejrzeć na żywo singleton, prepared statements, minimalny zestaw danych konta, skrót hasła, limit prób i dziennik (skrypt sprząta po sobie).
 
 ### Nowe elementy
 
-- **HTTPS (E1).** Nginx ma drugi serwer na porcie 443 z certyfikatem samopodpisanym (tworzy go `docker/nginx/Dockerfile`, tylko do pracy lokalnej), a port 80 przy `FORCE_HTTPS=1` odpowiada `301` na `https://localhost:8443`. Zmienne `FORCE_HTTPS` i `HTTPS_PORT` ustawia `docker-compose.yaml` (wartości z `.env`). Aplikacja ma drugą linię obrony: przy `FORCE_HTTPS=1` logowanie, rejestracja i wylogowanie przez zwykłe HTTP kończą się 403 (`AppController::requireSecureConnection()`), a ciasteczko sesji jest zawsze `Secure`. Nagłówek HSTS jest w konfiguracji tylko jako komentarz do odkomentowania na produkcji, bo HSTS dotyczy całej nazwy `localhost` (także innych lokalnych projektów).
+- **HTTPS (E1).** Nginx ma drugi serwer na porcie 443 z certyfikatem samopodpisanym (tworzy go `docker/nginx/Dockerfile`, tylko do pracy lokalnej), a port 80 przy `FORCE_HTTPS=1` odpowiada `301` na `https://localhost:8443`. Zmienne `FORCE_HTTPS` i `HTTPS_PORT` ustawia `docker-compose.yaml` (wartości z `.env`). Aplikacja ma drugą linię obrony: przy `FORCE_HTTPS=1` logowanie, rejestracja i wylogowanie przez zwykłe HTTP kończą się 403 (`AppController::requireSecureConnection()`), a ciasteczko sesji jest zawsze `Secure`. Adres przekierowania pochodzi z `APP_URL`, a nie z nagłówka `Host` żądania, więc podrobiony `Host: evil.example` nie przekieruje nikogo na obcą domenę. Nagłówek HSTS jest w konfiguracji tylko jako komentarz do odkomentowania na produkcji, bo HSTS dotyczy całej nazwy `localhost` (także innych lokalnych projektów).
+- **Content-Security-Policy i Permissions-Policy.** Nginx wysyła CSP: skrypty, style, obrazy i żądania `fetch` tylko z tej domeny, czcionki z Google Fonts, `frame-ancestors 'none'`, `form-action 'self'`, `object-src 'none'`. Strona nie ma skryptów inline (motyw przed renderem ustawia `js/theme-init.js`), więc wstrzyknięty `<script>` albo atrybut `onerror` nie wykona się nawet tam, gdzie zabrakłoby escapowania. `Permissions-Policy` wyłącza kamerę, mikrofon, lokalizację, płatności i USB.
+- **Limit rejestracji.** `RegistrationThrottle` (tabela `registration_attempts`): z jednego IP najwyżej 5 prób rejestracji na godzinę (potem `429` z `Retry-After` i komunikatem w formularzu), a właściciel zajętego adresu dostaje najwyżej jedną wiadomość „Próba rejestracji” na godzinę, więc formularza nie da się użyć do zasypywania czyjejś skrzynki. Odpowiedź dla zajętego i nowego adresu pozostaje ta sama.
+- **Kodowanie znaków.** `AppController::postString()` odrzuca tekst, który nie jest poprawnym UTF-8 (np. wysłany w Windows-1250), kodem 400; wcześniej trafiał do bazy i kończył się błędem 500.
 - **Limit prób logowania (A4).** `LoginThrottle` liczy nieudane próby z ostatnich 15 minut: 5 błędów dla pary „ten sam adres e-mail z tego samego IP” albo 20 błędów z jednego IP (zgadywanie wielu kont) wstrzymuje logowanie. Odpowiedź to `429` z nagłówkiem `Retry-After` (sekundy) i komunikatem „Zbyt wiele nieudanych prób… za N min.”. Blokada jest sprawdzana przed weryfikacją hasła, więc w jej trakcie nawet poprawne hasło nie otwiera konta, a zablokowane próby nie przedłużają blokady. Blokada dotyczy pary, a nie samego konta, żeby obcy człowiek nie mógł zablokować cudzego konta jego właścicielowi, który loguje się z innego miejsca. Adres IP pochodzi z `REMOTE_ADDR`, a nie z nagłówka `X-Forwarded-For` (klient może go podrobić); za zaufanym load balancerem trzeba by go skonfigurować osobno.
 - **Dziennik nieudanych prób (E5).** Każda nieudana próba (zły e-mail lub hasło, konto zablokowane) trafia do tabeli `failed_logins`: adres e-mail małymi literami, IP, powód (`invalid_credentials` albo `account_blocked`), przeglądarka i czas. Tabela nie ma kolumny na hasło, a `LoginThrottle::recordFailure()` w ogóle go nie dostaje. Ta sama informacja trafia jako jedna linia `[security] failed login: email=… ip=… reason=…` do logu kontenera. Ostatnie próby: `docker compose exec db psql -U app -d app -c "SELECT email, ip_address, reason, attempted_at FROM failed_logins ORDER BY id DESC LIMIT 10"`, a log: `docker compose logs php | grep "\[security\]"`.
 - **Singleton (D1).** `Database::shared()` otwiera jedno połączenie z bazą na żądanie, a `PostgresUserRepository::instance()` zwraca jedną instancję repozytorium użytkowników na tym połączeniu. Kontrolery korzystają z nich zamiast tworzyć własne połączenia. Konstruktor zostaje publiczny, żeby skrypty i testy mogły podać własne `PDO`.
@@ -716,7 +798,7 @@ Lab 12 to „Security Bingo”: 25 punktów (A1–E5), a przy każdym ma być do
 | A3 | Hasła nie trafiają do logów ani komunikatów błędów | `LoginThrottle::recordFailure()` nie przyjmuje hasła; `zend.exception_ignore_args` w `docker/php/security.ini` i `public/index.php` | Po nieudanym logowaniu `docker compose logs php` zawiera linię `[security]` bez hasła; strony błędów nie wypisują danych z formularza |
 | A4 | Limit prób logowania i blokada czasowa | `LoginThrottle`, `SecurityController::authenticate()` | 6 błędnych logowań na to samo konto daje 429 i `Retry-After`; `bin/demo-security.php`, sekcja A4 |
 | A5 | Sensowne kody HTTP | `ErrorController`, wyjątki `BadRequestException`, `UnauthorizedException`, `ForbiddenException` | `/wines/abc` to 400, `/account` bez logowania 401, POST bez tokenu CSRF 403, nieznany adres 404, błędne dane formularza 422, zbyt wiele prób 429 |
-| B1 | Nie zdradzam, czy e-mail istnieje w bazie | `AuthService::authenticate()`: jeden wynik `null` dla złego adresu i hasła, `password_verify` na skrócie zapasowym wyrównuje czas; `SecurityController::createAccount()`: ta sama odpowiedź dla nowego i zajętego adresu | Nieistniejący adres i złe hasło dają ten sam komunikat „Nieprawidłowy e-mail lub hasło.”; rejestracja zajętego adresu daje to samo przekierowanie i te same teksty co nowego (różnica jest tylko w skrzynce właściciela adresu) |
+| B1 | Nie zdradzam, czy e-mail istnieje w bazie | `AuthService::authenticate()`: jeden wynik `null` dla złego adresu i hasła, `password_verify` na stałym skrócie zapasowym (`AuthService::DUMMY_HASH`, koszt 10 jak skróty kont) wyrównuje czas: zmierzone 79 ms dla istniejącego i 80 ms dla nieistniejącego konta (wcześniej skrót liczony przy każdym żądaniu dokładał ok. 40 ms); `SecurityController::createAccount()`: ta sama odpowiedź dla nowego i zajętego adresu | Nieistniejący adres i złe hasło dają ten sam komunikat „Nieprawidłowy e-mail lub hasło.”; rejestracja zajętego adresu daje to samo przekierowanie i te same teksty co nowego (różnica jest tylko w skrzynce właściciela adresu) |
 | B2 | Token CSRF w formularzu logowania | `SecurityController::authenticate()` zaczyna od `requireValidCsrf()`; ukryte pole `csrf_token` w widoku | POST `/login` bez tokenu albo z błędnym to 403 |
 | B3 | Regeneracja ID sesji po poprawnym logowaniu | `Session::signIn()`: `session_regenerate_id(true)`; `session.use_strict_mode` odrzuca id wymyślone przez klienta | Wartość `PHPSESSID` przed i po zalogowaniu jest inna, stare id przestaje działać |
 | B4 | Walidacja złożoności hasła | `SecurityController::REGISTER_RULES` (8–64 znaków, litera i cyfra, znak specjalny, do 72 bajtów) w `Validator` | Rejestracja z hasłem `abc` kończy się 422 z komunikatami przy polu |
@@ -724,14 +806,14 @@ Lab 12 to „Security Bingo”: 25 punktów (A1–E5), a przy każdym ma być do
 | C1 | Walidacja formatu e-mail po stronie serwera | reguła `email` w `Validator` oraz Value Object `Email` | Adres `to-nie-jest-email` daje 422 także po wyłączeniu JavaScriptu |
 | C2 | Token CSRF w formularzu rejestracji | `SecurityController::createAccount()`, `requireValidCsrf()` | POST `/register` bez tokenu to 403 |
 | C3 | Cookie sesyjne z flagą HttpOnly | `Session::start()`: `'httponly' => true` | W narzędziach przeglądarki (Application → Cookies) `PHPSESSID` ma `HttpOnly`; `document.cookie` go nie pokazuje |
-| C4 | Sprawdzenie, czy e-mail jest już w bazie przy rejestracji | `PostgresUserRepository::create()`: `UNIQUE` w bazie i `EmailAlreadyUsedException`, komunikat przy polu e-mail | Druga rejestracja tego samego adresu nie zakłada drugiego konta (jedno konto w `users`), kończy się tym samym przekierowaniem co pierwsza, a w Mailpit pojawia się wiadomość „Próba rejestracji w Corvo Bianco” do właściciela adresu; sprawdzenie w bazie (a nie `SELECT` przed `INSERT`) działa też przy dwóch równoległych żądaniach |
+| C4 | Sprawdzenie, czy e-mail jest już w bazie przy rejestracji | `PostgresUserRepository::create()`: `UNIQUE` w bazie i `EmailAlreadyUsedException`, komunikat przy polu e-mail | Druga rejestracja tego samego adresu nie zakłada drugiego konta (jedno konto w `users`), kończy się tym samym przekierowaniem co pierwsza, a w Mailpit pojawia się wiadomość „Próba rejestracji w Corvo Bianco” do właściciela adresu (najwyżej jedna na godzinę, `RegistrationThrottle`); sprawdzenie w bazie (a nie `SELECT` przed `INSERT`) działa też przy dwóch równoległych żądaniach |
 | C5 | Pobieranie z bazy minimalnego zestawu danych o użytkowniku | `PostgresUserRepository::SELECT` (bez `password_hash`) i `SELECT_WITH_HASH` tylko dla `findByEmail()` i `create()` | `bin/demo-security.php`, sekcja C5: `findById` zwraca pusty skrót |
 | D1 | UserRepository jako singleton | `PostgresUserRepository::instance()`, `Database::shared()`, `AppController::users()` | `bin/demo-security.php`, sekcja D1: ten sam obiekt i zero nowych połączeń |
 | D2 | Ograniczona długość danych wejściowych | `EMAIL_MAX_LENGTH` (254), `PASSWORD_MAX_LENGTH` (64) i `PASSWORD_MAX_BYTES` (72) w `SecurityController`; `VARCHAR` w bazie | E-mail dłuższy niż 254 znaków albo hasło dłuższe niż 64 daje 422 |
 | D3 | Cookie sesyjne z flagą Secure | `Session::start()`: `'secure' => isHttps() \|\| httpsRequired()` | Przez `https://localhost:8443` ciasteczko ma `Secure`; przez HTTP nie jest w ogóle wysyłane |
 | D4 | Escapowanie danych w widokach, ochrona przed XSS | `$e()` i `$t()` (`htmlspecialchars` z `ENT_QUOTES`) w każdym widoku, `JSON_HEX_TAG` w JSON-ie dla skryptów, `textContent` w JavaScripcie | Adres `"><img src=x onerror=alert(1)>@x.pl` w logowaniu wraca w formularzu jako tekst, bez uruchomienia skryptu |
 | D5 | Poprawne wylogowanie ze zniszczeniem sesji | `Session::destroy()`, `POST /logout` z tokenem CSRF | Po wylogowaniu stare `PHPSESSID` daje 401 na `/account`; `GET /logout` nie istnieje |
-| E1 | Logowanie i rejestracja tylko przez HTTPS | `docker/nginx/nginx.conf` (TLS i przekierowanie 301), `FORCE_HTTPS`, `AppController::requireSecureConnection()` | wejście na `http://localhost:8080/login` przenosi na `https://localhost:8443/login` (kod 301, widać w zakładce Network narzędzi przeglądarki); strona pod HTTPS odpowiada 200 |
+| E1 | Logowanie i rejestracja tylko przez HTTPS | `docker/nginx/nginx.conf` (TLS i przekierowanie 301), `FORCE_HTTPS`, `AppController::requireSecureConnection()` | wejście na `http://localhost:8080/login` przenosi na `https://localhost:8443/login` (kod 301, widać w zakładce Network narzędzi przeglądarki); strona pod HTTPS odpowiada 200; `curl -H "Host: evil.example" http://localhost:8080/login` nadal przekierowuje na `https://localhost:8443/login` |
 | E2 | Hasła zapisane jako hash przez `password_hash` | `AuthService::register()`: `password_hash(PASSWORD_DEFAULT)`, `User::verifyPassword()`: `password_verify` | `SELECT password_hash FROM users LIMIT 1` zwraca skrót zaczynający się od `$2y$` |
 | E3 | Cookie sesyjne z atrybutem SameSite | `Session::start()`: `'samesite' => 'Lax'` | Cookie `PHPSESSID` ma `SameSite=Lax` |
 | E4 | Brak stack trace i surowych błędów w produkcji | `public/index.php` (`catch Throwable`, `display_errors=0`), `ErrorController`, `docker/php/security.ini` | Strona błędu 500 (np. po `ALTER VIEW tasting_session_availability RENAME TO x` i wejściu na `/tastings`) pokazuje tylko ogólny komunikat, szczegóły są w `docker compose logs php` |
@@ -741,12 +823,12 @@ Lab 12 to „Security Bingo”: 25 punktów (A1–E5), a przy każdym ma być do
 
 - Domyślnie certyfikat jest samopodpisany, więc przeglądarka pokazuje ostrzeżenie (znika po kroku „Zaufany certyfikat lokalny”); na produkcji trzeba podmienić go na prawdziwy (np. Let's Encrypt) i odkomentować HSTS.
 - Limit prób opiera się na adresie IP z połączenia. Za load balancerem wszystkie żądania mogą mieć jego adres, więc trzeba wtedy zaufać jego nagłówkowi (np. `X-Forwarded-For`) i skonfigurować to osobno.
-- Dziennik `failed_logins` rośnie bez końca; porządkowanie starych wpisów (np. po 90 dniach) to możliwe usprawnienie.
+- Dzienniki `failed_logins` i `registration_attempts` rosną bez końca; porządkowanie starych wpisów (np. po 90 dniach) to możliwe usprawnienie.
 - Logowanie nie ma jeszcze wygasania sesji po bezczynności ani uwierzytelniania dwuskładnikowego.
 
-## Poczta, upload i CRON (Lab 13)
+## Poczta, upload i CRON
 
-Lab 13 dodaje trzy rzeczy: wysyłkę e-maili (PHPMailer i Mailpit), bezpieczny upload zdjęć win oraz zadanie cykliczne (CRON) z przypomnieniami o degustacjach. Cała konfiguracja jest w zmiennych środowiskowych z pliku `.env` (wzór: `.env.example`), a w kodzie nie ma żadnych haseł ani adresów serwerów.
+Ta część aplikacji obejmuje trzy rzeczy: wysyłkę e-maili (PHPMailer i Mailpit), bezpieczny upload zdjęć win oraz zadanie cykliczne (CRON) z przypomnieniami o degustacjach. Cała konfiguracja jest w zmiennych środowiskowych z pliku `.env` (wzór: `.env.example`), a w kodzie nie ma żadnych haseł ani adresów serwerów.
 
 ### Konfiguracja w .env
 
@@ -756,7 +838,7 @@ Lab 13 dodaje trzy rzeczy: wysyłkę e-maili (PHPMailer i Mailpit), bezpieczny u
 | `MAIL_USERNAME`, `MAIL_PASSWORD` | logowanie do SMTP (puste = bez logowania) | puste |
 | `MAIL_ENCRYPTION` | `tls` (STARTTLS), `ssl` (SMTPS) albo puste | puste |
 | `MAIL_FROM`, `MAIL_FROM_NAME` | nadawca wiadomości | `noreply@corvobianco.local`, `Corvo Bianco` |
-| `APP_URL` | adres aplikacji w linkach z e-maili | `https://localhost:8443` |
+| `APP_URL` | adres aplikacji w linkach z e-maili (i cel przekierowania z http na https) | `https://localhost:8443` |
 | `MAILPIT_PORT` | port panelu Mailpit | `8025` |
 
 `docker-compose.yaml` przekazuje te zmienne kontenerom `php` i `cron` (wspólny blok `x-app-environment`), a `config/mail.php` czyta je przez `getenv()`. `.env` jest w `.gitignore`, w repozytorium jest tylko `.env.example`. Na prawdziwym serwerze SMTP wystarczy zmienić wartości w `.env`, kod się nie zmienia.
@@ -821,7 +903,7 @@ Sprzątanie po teście: `docker compose exec db psql -U app -d app -c "DELETE FR
 | Upload | limit 2 MB, prawdziwy MIME, dozwolone rozszerzenia, losowa nazwa, zapis w `public/uploads/wines/`, w bazie tylko ścieżka (`ImageUploader`, `database/07-wine-photos.sql`) |
 | .env | `.env.example` w repozytorium, `.env` w `.gitignore`, hasła i adresy serwerów tylko w zmiennych środowiskowych |
 
-## Wielojęzyczność (Lab 14)
+## Wielojęzyczność
 
 Interfejs jest dostępny po polsku (język domyślny) i angielsku. Teksty nie są wpisane w kod widoków, tylko trzymane w katalogach `config/content.php` (PL) i `config/content.en.php` (EN).
 
@@ -833,7 +915,7 @@ Interfejs jest dostępny po polsku (język domyślny) i angielsku. Teksty nie s�
 - **Język konta i przypomnienia z CRON.** Konto zapamiętuje język w kolumnie `users.locale`: ustawia ją rejestracja (język, w którym była wyświetlana strona) oraz przełącznik języka u zalogowanego użytkownika. Zadanie CRON nie ma żądania ani ciasteczka, więc `PostgresReminderRepository` czyta `users.locale` razem z rezerwacją, tłumaczy nazwę degustacji na ten język, a `MailService::sendTastingReminder()` składa wiadomość (temat, treść, data, atrybut `lang`) w języku gościa. Nieznany kod języka w koncie wraca do polskiego.
 - **Dodanie języka.** Wystarczy plik `config/content.<kod>.php` i kod na liście `Locale::SUPPORTED`.
 
-## Ceny w kilku walutach (Lab 14, funkcja dodatkowa)
+## Ceny w kilku walutach (funkcja dodatkowa)
 
 Ceny win i degustacji można pokazać w złotych, euro i dolarach. W bazie zostaje jedna cena w PLN (`wines.price`, `tastings.price_per_person`), a inna waluta powstaje przy wyświetlaniu: kwota w PLN × kurs.
 
@@ -843,7 +925,7 @@ Ceny win i degustacji można pokazać w złotych, euro i dolarach. W bazie zosta
 - **Waluta w rezerwacji.** `POST /api/reservations` zapisuje w tej samej transakcji, która pilnuje limitu miejsc, migawkę: cenę degustacji za osobę w PLN, wybraną walutę i jej kurs z tabeli `currencies`. Kolumna `reservations.total_amount` jest generowana przez bazę (miejsca × cena × kurs, zaokrąglone do 2 miejsc), więc kwota rezerwacji nie zależy od zaokrągleń w PHP. Późniejsza zmiana kursu albo ceny nie zmienia kwoty, którą gość zobaczył przy rezerwacji. Kwota (w walucie i po kursie z chwili rezerwacji) jest w panelu „Twoja rezerwacja”, w odpowiedzi API (`reservation.total`) i w mailu z przypomnieniem z CRON, zapisana według języka konta.
 - **Granice.** Waluta zmienia tylko wyświetlanie; formularz dodawania i edycji wina nadal przyjmuje cenę w złotych, a rezerwacja nie obejmuje płatności online.
 
-## Testy jednostkowe (Lab 14)
+## Testy jednostkowe
 
 Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. Każda klasa ma przypadek poprawny i niepoprawny, a zależności (np. repozytorium nieudanych logowań) są podmieniane atrapą, więc testy są odizolowane od siebie.
 
@@ -851,7 +933,10 @@ Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. 
 |---|---|
 | `tests/Service/ValidatorTest.php` | reguły walidatora: poprawne dane, puste pole wymagane, zły e-mail, hasło, `matches`, liczby dziesiętne (przecinek i kropka, zakres, liczba miejsc), `in_list`, `max_bytes`, nieznana reguła |
 | `tests/Model/EmailTest.php` | normalizacja adresu, równość, odrzucanie błędnych adresów |
-| `tests/Model/RoleTest.php` | uprawnienia ról (gość, piwniczy, administrator, właściciel) |
+| `tests/Model/RoleTest.php` | uprawnienia ról (gość, piwniczy, administrator); dawnej roli właściciela już nie ma |
+| `tests/Service/UserAdminServiceTest.php` | panel kont: administrator zarządza innym administratorem, nie zablokuje, nie usunie ani nie zdegraduje siebie, piwniczy nie zarządza kontami, brak konta to 404 |
+| `tests/Service/AuthServiceTest.php` | logowanie: poprawne hasło, ten sam wynik dla złego hasła i nieistniejącego konta, stały skrót bcrypt dla nieistniejących kont (jedno `password_verify`), zablokowane konto, rejestracja gościa ze skrótem hasła |
+| `tests/Service/RegistrationThrottleTest.php` | limit rejestracji: próby z jednego IP, czas do odblokowania, najwyżej jedna wiadomość na zajęty adres na godzinę, adres małymi literami |
 | `tests/Service/LoginThrottleTest.php` | limit prób logowania: brak blokady, piąty błąd, czas oczekiwania, limit na IP, wielkość liter w adresie |
 | `tests/Service/FormatterTest.php` | ceny (złoty, euro, dolar, waluta bez własnego wzoru), kwoty już w walucie, liczby, czas trwania (odmiana) i daty po polsku i angielsku, czas letni i zimowy |
 | `tests/Model/CurrencyTest.php` | przeliczenie z PLN po kursie, zaokrąglenie do dwóch miejsc, kurs odwrotny |
@@ -862,20 +947,20 @@ Testy działają na PHPUnit 11 i nie potrzebują bazy, sieci ani przeglądarki. 
 | `tests/Service/SiteContentTest.php` | klucze z kropką, znaczniki, scalanie tłumaczenia, listy |
 | `tests/Service/TranslationsTest.php` | kompletność i spójność katalogów PL i EN |
 
-**Uruchomienie (raz po pobraniu repozytorium).** PHPUnit jest zależnością deweloperską, więc obraz produkcyjny (`composer install --no-dev`) go nie zawiera. W działających kontenerach:
+**Uruchomienie.** PHPUnit jest zależnością deweloperską (`require-dev` w `composer.json`, wersja zapisana w `composer.lock`). Kontener `php` przy starcie instaluje tylko zależności produkcyjne (`composer install --no-dev`), więc przed testami trzeba doinstalować deweloperskie. W działających kontenerach:
 
 ```powershell
-docker compose exec php composer require --dev phpunit/phpunit:^11.5 --no-interaction
+docker compose exec php composer install --no-interaction
 docker compose exec php vendor/bin/phpunit
 ```
 
-Pierwsze polecenie dopisuje PHPUnit do `composer.json` i `composer.lock` (te dwa pliki trzeba zatwierdzić), a kolejne uruchomienia to samo drugie polecenie. Po ponownym starcie kontenera `php` (który wykonuje `composer install --no-dev`) PHPUnit znika z `vendor/`; wtedy wystarczy `docker compose exec php composer install --no-interaction`. Oczekiwany wynik to `OK` bez ostrzeżeń.
+Pierwsze polecenie jest potrzebne po każdym ponownym starcie kontenera `php`, bo wtedy PHPUnit znika z `vendor/`; potem wystarczy samo drugie. Oczekiwany wynik (sprawdzony 17 grudnia 2026): `OK (92 tests, 595 assertions)`, bez ostrzeżeń.
 
-## Audyt WCAG (Lab 14)
+## Audyt WCAG
 
 **Zakres.** Poziom WCAG 2.2 AA. Dwanaście widoków (strona główna, katalog win, strona wina, degustacje, o winnicy, logowanie, rejestracja, strona błędu 404, konto, panel użytkowników, formularz nowego wina i edycji), każdy w motywie jasnym i ciemnym oraz po polsku i po angielsku (48 przebiegów), a dodatkowo siedem widoków publicznych na ekranie telefonu (375 px).
 
-**Narzędzia i data.** 7 grudnia 2026: axe-core 4.14.1 (zestawy reguł `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` i `best-practice`) uruchamiany w Chrome oraz Lighthouse 13.7.0 (kategoria Accessibility). Obie kontrole wykonano na wersji aplikacji z tego laboratorium.
+**Narzędzia i data.** 7 grudnia 2026: axe-core 4.14.1 (zestawy reguł `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa` i `best-practice`) uruchamiany w Chrome oraz Lighthouse 13.7.0 (kategoria Accessibility). Obie kontrole wykonano na aktualnej wersji aplikacji.
 
 | Narzędzie | Zakres | Wynik |
 |---|---|---|
@@ -900,7 +985,7 @@ Pierwsze polecenie dopisuje PHPUnit do `composer.json` i `composer.lock` (te dwa
 | Brak linku pomijającego nawigację: użytkownik klawiatury musiał na każdej stronie przejść przez cały nagłówek | 2.4.1 Bypass Blocks (A) | link „Przejdź do treści” jako pierwszy element strony, widoczny po fokusie, prowadzi do `<main id="main">` (klasa `.skip-link`); sprawdzone klawiaturą: Tab pokazuje link, Enter przenosi fokus na treść |
 | Wiadomości e-mail miały na stałe `lang="pl"` | 3.1.1 Language of Page (A) | atrybut `lang` pochodzi z katalogu tekstów wybranego języka |
 
-**Wymagania spełnione w nowych elementach laboratorium.**
+**Wymagania spełnione w elementach dodanych na końcu (język, błędy API, strona 413).**
 
 | Element | Kryterium | Rozwiązanie |
 |---|---|---|
@@ -908,26 +993,36 @@ Pierwsze polecenie dopisuje PHPUnit do `composer.json` i `composer.lock` (te dwa
 | Komunikaty walidacji i błędów API | 3.3.1 Error Identification (A) | te same komunikaty w obu językach, także w JavaScript |
 | Strona 413 serwowana przez nginx | 3.1.2 Language of Parts (AA) | treść po polsku i po angielsku, angielska część w `lang="en"` |
 
-Wcześniejsze laboratoria dały m.in. etykiety i `aria-describedby` pól formularzy, `role="alert"` w podsumowaniu błędów i `role="status"` w komunikatach, motyw ciemny z kontrastem sprawdzonym w obu trybach oraz cele dotykowe co najmniej 24 px.
+Wcześniej projekt otrzymał m.in. etykiety i `aria-describedby` pól formularzy, `role="alert"` w podsumowaniu błędów i `role="status"` w komunikatach, motyw ciemny z kontrastem sprawdzonym w obu trybach oraz cele dotykowe co najmniej 24 px.
 
-## Eksport bazy danych (Lab 14)
+## Eksport bazy danych
 
-Plik `database/export/vinokeep-export.sql` to pełny eksport (`pg_dump`, PostgreSQL 16): schemat (tabele, widok wolnych miejsc, indeksy, ograniczenia) oraz dane demonstracyjne z tłumaczeniami (4 konta, 10 win, 3 degustacje, 15 terminów, 2 rezerwacje). Plik zawiera polecenia `DROP … IF EXISTS`, więc można go zaimportować zarówno do pustej bazy, jak i do bazy z poprzednią wersją schematu. Nie ma w nim właściciela ani uprawnień (`--no-owner --no-privileges`), więc importuje go dowolny użytkownik.
+Plik `database/export/vinokeep-export.sql` to pełny eksport (`pg_dump`, PostgreSQL 16): schemat (tabele, widok wolnych miejsc, indeksy, ograniczenia) oraz dane demonstracyjne z tłumaczeniami (4 konta, 10 win, 3 degustacje, 16 terminów, 2 rezerwacje; role `GUEST`, `CELLAR_MASTER` i `ADMIN`). Eksport odświeżono 17 grudnia 2026, po migracjach `11` i `12`, i sprawdzono importem do pustej bazy. Plik zawiera polecenia `DROP … IF EXISTS`, więc można go zaimportować zarówno do pustej bazy, jak i do bazy z poprzednią wersją schematu. Nie ma w nim właściciela ani uprawnień (`--no-owner --no-privileges`), więc importuje go dowolny użytkownik.
+
+Katalog `database/` jest zamontowany w kontenerze `db` jako `/docker-entrypoint-initdb.d`, więc `psql` czyta plik eksportu bezpośrednio z kontenera. Polecenia nie używają przekierowań `<` i `>`, dlatego działają tak samo w PowerShell, CMD i bashu (nazwa użytkownika i bazy z pliku `.env`):
 
 ```powershell
-# do działającego kontenera db (nazwa użytkownika i bazy z pliku .env)
-docker compose exec -T db psql -U app -d app -v ON_ERROR_STOP=1 < database/export/vinokeep-export.sql
+# import do działającego kontenera db
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/export/vinokeep-export.sql
 
-# do pustej bazy poza Dockerem
-createdb vinokeep
-psql -v ON_ERROR_STOP=1 -d vinokeep -f database/export/vinokeep-export.sql
+# terminy degustacji w eksporcie mają daty z dnia eksportu: dopisz terminy na najbliższe soboty
+docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05-tasting-availability.sql
 ```
 
-Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błędów), po czym uruchomiono na niej aplikację: logowanie, katalog win (10 pozycji) i terminy degustacji działają. Katalog `database/export/` jest podkatalogiem `database/`, więc kontener `db` nie wykonuje go przy pierwszym starcie (wykonuje tylko pliki `01`–`10` z głównego katalogu); eksport służy do ręcznego odtworzenia bazy. Odświeżenie eksportu: `docker compose exec db pg_dump -U app --no-owner --no-privileges --clean --if-exists --inserts app > database/export/vinokeep-export.sql`.
+Do pustej bazy poza Dockerem: `createdb vinokeep`, a potem `psql -v ON_ERROR_STOP=1 -d vinokeep -f database/export/vinokeep-export.sql`.
 
-## Wdrożenie na serwer (planowane)
+Import sprawdzono 7 grudnia 2026 na świeżo utworzonej, pustej bazie (bez błędów), po czym uruchomiono na niej aplikację: logowanie, katalog win (10 pozycji) i terminy degustacji działają. 17 grudnia 2026 sprawdzono też polecenia z tej sekcji na tymczasowej bazie: import, dopisanie terminów skryptem `05` i odświeżenie eksportu. Katalog `database/export/` jest podkatalogiem `database/`, więc kontener `db` nie wykonuje go przy pierwszym starcie (wykonuje tylko pliki `01`–`10` z głównego katalogu); eksport służy do ręcznego odtworzenia bazy.
 
-Publiczne wdrożenie nie zostało jeszcze wykonane, więc aplikacja działa lokalnie w Dockerze (sekcja „Szybki start”). Adres wdrożenia i krótki opis konfiguracji produkcyjnej pojawią się tutaj po publikacji.
+Odświeżenie eksportu: zrzut powstaje w kontenerze, a `docker compose cp` kopiuje go do repozytorium bez zmiany kodowania (przekierowanie `>` w Windows PowerShell 5.1 zapisałoby plik w UTF-16, którego `psql` nie wczyta):
+
+```powershell
+docker compose exec db pg_dump -U app --no-owner --no-privileges --clean --if-exists --inserts -f /tmp/vinokeep-export.sql app
+docker compose cp db:/tmp/vinokeep-export.sql database/export/vinokeep-export.sql
+```
+
+## Deploy — wdrożenie na serwer (planowane)
+
+Publiczne wdrożenie nie zostało jeszcze wykonane, więc aplikacja działa lokalnie w Dockerze (sekcja „Uruchomienie przez Docker”). Adres wdrożenia i krótki opis konfiguracji produkcyjnej pojawią się tutaj po publikacji.
 
 ## Zmiana tekstów i marki
 
@@ -939,8 +1034,4 @@ Nazwa winnicy, hasło, nazwa platformy, nawigacja i teksty interfejsu są w `con
 - Małe, logiczne commity (format `feat:`, `fix:`, `docs:`, `chore:`).
 - Mobile-first, jeden breakpoint desktopowy (`min-width: 64rem`).
 - Sekrety wyłącznie w `.env` (wzór: `.env.example`).
-- Szczegółowe zasady dla asystenta AI: `AGENTS.MD`.
-
-## Autorzy i zakres odpowiedzialności
-
-- Łukasz Mroszczak: autor całego projektu (projekt interfejsu, backend w PHP, baza PostgreSQL, Docker, testy, dokumentacja).
+- Szczegółowe zasady dla asystenta AI: `AGENTS.md`.
