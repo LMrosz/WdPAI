@@ -241,6 +241,7 @@ return [
         'password_hint' => 'Co najmniej {min} znaków, w tym litera, cyfra i znak specjalny.',
         'password_confirmation' => 'Powtórz hasło',
         'submit' => 'Utwórz konto',
+        'too_many_attempts' => 'Zbyt wiele prób rejestracji z tego adresu. Spróbuj ponownie za {minutes} min.',
         'have_account' => 'Masz już konto?',
         'login_link' => 'Zaloguj się',
         'back' => 'Wróć na stronę główną',

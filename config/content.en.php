@@ -236,6 +236,7 @@ return [
         'password_hint' => 'At least {min} characters, including a letter, a digit and a special character.',
         'password_confirmation' => 'Repeat the password',
         'submit' => 'Create account',
+        'too_many_attempts' => 'Too many sign-up attempts from this address. Try again in {minutes} min.',
         'have_account' => 'Already have an account?',
         'login_link' => 'Log in',
         'back' => 'Back to the home page',

@@ -4,6 +4,7 @@
  * @var array<string, list<string>> $rules reguły walidacji pól (pole => lista reguł)
  * @var array<string, string> $errors nazwa pola => komunikat
  * @var array<string, string> $old wcześniej wpisane wartości (bez haseł)
+ * @var string|null $formError ogólny błąd formularza (limit prób rejestracji)
  * @var int $passwordMinLength
  */
 $fields = [
@@ -25,6 +26,7 @@ $labels = array_column($fields, 'label', 'name');
 
         <form action="<?= $e($formAction) ?>" method="post" novalidate data-validate>
             <?php require __DIR__ . '/partials/csrf-field.html.php'; ?>
+            <?php require __DIR__ . '/partials/form-alert.html.php'; ?>
             <?php require __DIR__ . '/partials/form-errors.html.php'; ?>
             <fieldset>
                 <legend><?= $t('register.legend') ?></legend>

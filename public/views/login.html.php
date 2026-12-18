@@ -35,11 +35,7 @@ $labels = array_column($fields, 'label', 'name');
 
         <form action="<?= $e($formAction) ?>" method="post" novalidate data-validate>
             <?php require __DIR__ . '/partials/csrf-field.html.php'; ?>
-            <?php if ($formError !== null): ?>
-                <div class="form-errors" role="alert">
-                    <p class="form-errors-title"><?= $e($formError) ?></p>
-                </div>
-            <?php endif; ?>
+            <?php require __DIR__ . '/partials/form-alert.html.php'; ?>
             <?php require __DIR__ . '/partials/form-errors.html.php'; ?>
             <fieldset>
                 <legend><?= $t('login.legend') ?></legend>

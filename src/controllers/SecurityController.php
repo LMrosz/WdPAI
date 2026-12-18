@@ -10,9 +10,11 @@ use App\Exception\EmailAlreadyUsedException;
 use App\Exception\MailException;
 use App\Repository\FailedLoginRepositoryInterface;
 use App\Repository\PostgresFailedLoginRepository;
+use App\Repository\PostgresRegistrationAttemptRepository;
 use App\Service\AuthService;
 use App\Service\LoginThrottle;
 use App\Service\MailService;
+use App\Service\RegistrationThrottle;
 use App\Service\Session;
 use App\Service\Validator;
 
@@ -49,6 +51,7 @@ final class SecurityController extends AppController
 
     private ?AuthService $auth = null;
     private ?LoginThrottle $throttle = null;
+    private ?RegistrationThrottle $registrationThrottle = null;
     private ?MailService $mail;
 
     /** Serwis poczty można podać z zewnątrz (testy); bez niego powstaje dopiero przy pierwszej wysyłce. */
@@ -57,7 +60,7 @@ final class SecurityController extends AppController
         $this->mail = $mail;
     }
 
-    /** GET /login – formularz logowania (GUEST, CELLAR_MASTER, WINERY_OWNER). */
+    /** GET /login – formularz logowania (GUEST, CELLAR_MASTER, ADMIN). */
     public function login(): void
     {
         $this->requireSecureConnection();
@@ -132,11 +135,16 @@ final class SecurityController extends AppController
 
     private function rejectThrottled(string $email, int $retryAfter): void
     {
+        $this->renderLogin([], ['email' => $email], $this->tooManyAttempts($retryAfter, 'login.too_many_attempts'));
+    }
+
+    /** Odpowiedź 429 z nagłówkiem Retry-After; zwraca komunikat z liczbą minut do odczekania. */
+    private function tooManyAttempts(int $retryAfter, string $messageKey): string
+    {
         http_response_code(429);
         header('Retry-After: ' . $retryAfter);
-        $this->renderLogin([], ['email' => $email], $this->text('login.too_many_attempts', [
-            'minutes' => (string) max(1, (int) ceil($retryAfter / 60)),
-        ]));
+
+        return $this->text($messageKey, ['minutes' => (string) max(1, (int) ceil($retryAfter / 60))]);
     }
 
     /** GET /register – formularz rejestracji. */
@@ -153,7 +161,8 @@ final class SecurityController extends AppController
      * zapisanym jako skrót i kończą się przekierowaniem (303) na stronę logowania.
      * Odpowiedź jest taka sama dla nowego i już zajętego adresu (to samo przekierowanie i te same
      * komunikaty), żeby formularz nie służył do sprawdzania, kto ma konto. Zajęty adres dostaje
-     * zamiast wiadomości powitalnej wiadomość o próbie rejestracji; konta nie zakładamy ponownie.
+     * zamiast wiadomości powitalnej wiadomość o próbie rejestracji (najwyżej raz na godzinę); konta nie
+     * zakładamy ponownie. Z jednego adresu IP można spróbować najwyżej 5 razy na godzinę, potem 429.
      */
     public function createAccount(): void
     {
@@ -175,13 +184,28 @@ final class SecurityController extends AppController
             return;
         }
 
+        // limit prób z jednego IP sprawdzany przed liczeniem skrótu hasła i wysyłką poczty
+        $ipAddress = $this->clientIp();
+        $retryAfter = $this->registrationThrottle()->retryAfter($ipAddress);
+
+        if ($retryAfter > 0) {
+            $this->renderRegister([], ['email' => $email], $this->tooManyAttempts($retryAfter, 'register.too_many_attempts'));
+
+            return;
+        }
+
         try {
             $user = $this->auth()->register($email, $this->postString('password'));
+            $this->registrationThrottle()->record($email, $ipAddress);
             $sent = $this->sendWelcomeEmail($user->email->value(), $user->label());
         } catch (EmailAlreadyUsedException) {
             // także gdy dwa żądania z tym samym adresem trafią do bazy równocześnie (UNIQUE w bazie);
-            // skrót hasła powstał już w register(), więc oba przypadki trwają podobnie długo
-            $sent = $this->sendAccountExistsNotice($email);
+            // skrót hasła powstał już w register(), więc oba przypadki trwają podobnie długo.
+            // Właściciel adresu dostaje najwyżej jedną taką wiadomość na godzinę; bez wiadomości odpowiedź
+            // jest ta sama ("wysłano"), żeby nie zdradzać, że konto istnieje.
+            $notify = $this->registrationThrottle()->mayNotify($email);
+            $sent = $notify ? $this->sendAccountExistsNotice($email) : true;
+            $this->registrationThrottle()->record($email, $ipAddress, $notify && $sent);
         }
 
         // konto już istnieje, więc ewentualna awaria poczty niczego nie cofa: użytkownik dostaje tylko ostrzeżenie
@@ -240,6 +264,12 @@ final class SecurityController extends AppController
         return $this->throttle ??= new LoginThrottle(new PostgresFailedLoginRepository(Database::shared()));
     }
 
+    /** Limit rejestracji (z IP i wiadomości do właściciela adresu), na wspólnym połączeniu z bazą. */
+    private function registrationThrottle(): RegistrationThrottle
+    {
+        return $this->registrationThrottle ??= new RegistrationThrottle(new PostgresRegistrationAttemptRepository(Database::shared()));
+    }
+
     /** Adres IP połączenia (REMOTE_ADDR); nagłówków typu X-Forwarded-For nie używamy, bo klient może je podrobić. */
     private function clientIp(): string
     {
@@ -295,8 +325,9 @@ final class SecurityController extends AppController
     /**
      * @param array<string, string> $errors nazwa pola => komunikat
      * @param array<string, string> $old wcześniej wpisane wartości (bez haseł)
+     * @param string|null $formError ogólny błąd całego formularza (np. limit prób)
      */
-    private function renderRegister(array $errors = [], array $old = []): void
+    private function renderRegister(array $errors = [], array $old = [], ?string $formError = null): void
     {
         $this->render('register', [
             'pageTitle' => $this->text('register.page_title'),
@@ -305,6 +336,7 @@ final class SecurityController extends AppController
             'rules' => self::REGISTER_RULES,
             'errors' => $errors,
             'old' => $old,
+            'formError' => $formError,
             'passwordMinLength' => self::PASSWORD_MIN_LENGTH,
         ], true);
     }
