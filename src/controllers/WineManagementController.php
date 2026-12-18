@@ -16,6 +16,7 @@ use App\Repository\WineRepositoryInterface;
 use App\Repository\WineWriterInterface;
 use App\Service\Formatter;
 use App\Service\ImageUploader;
+use App\Service\Locale;
 use App\Service\Validator;
 
 /**
@@ -58,7 +59,7 @@ final class WineManagementController extends AppController
         $this->uploader = $uploader ?? ImageUploader::create();
     }
 
-    /** GET /wines/new – pusty formularz nowego wina (piwniczy, właściciel). */
+    /** GET /wines/new – pusty formularz nowego wina (piwniczy, administrator). */
     public function create(): void
     {
         $this->requirePermission(Permission::ManageWines);
@@ -81,7 +82,7 @@ final class WineManagementController extends AppController
 
             try {
                 $path = $photo === null ? null : $this->uploader->store($photo);
-                $wine = $this->wines->create($data);
+                $wine = $this->wines->create($data, Locale::current());
 
                 if ($path !== null) {
                     $this->wines->changeImage($wine->id, $path);
@@ -112,7 +113,7 @@ final class WineManagementController extends AppController
         $this->requirePermission(Permission::ManageWines);
 
         $wineId = $this->idFromPath($id);
-        $data = $this->wines->findDataById($wineId) ?? throw new NotFoundException('Wine ' . $id . ' not found');
+        $data = $this->wines->findDataById($wineId, Locale::current()) ?? throw new NotFoundException('Wine ' . $id . ' not found');
 
         $this->renderForm($wineId, [], $this->formValues($data), $this->wines->findImagePath($wineId));
     }
@@ -135,7 +136,7 @@ final class WineManagementController extends AppController
             try {
                 $newPath = $photo === null ? null : $this->uploader->store($photo);
 
-                if (!$this->wines->update($wineId, $data)) {
+                if (!$this->wines->update($wineId, $data, Locale::current())) {
                     throw new NotFoundException('Wine ' . $id . ' not found');
                 }
 
@@ -165,7 +166,7 @@ final class WineManagementController extends AppController
         $this->renderForm($wineId, $errors, $old, $currentPath);
     }
 
-    /** POST /wines/{id}/delete – usunięcie wina; tylko właściciel winnicy (WINERY_OWNER). */
+    /** POST /wines/{id}/delete – usunięcie wina; tylko administrator (uprawnienie DeleteWines). */
     public function destroy(string $id): void
     {
         $this->requirePermission(Permission::DeleteWines);

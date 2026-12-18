@@ -77,6 +77,7 @@ return [
             'create_title' => 'Add a wine to the catalog',
             'edit_title' => 'Edit wine',
             'required_note' => 'Fields marked with an asterisk (*) are required.',
+            'language_note' => 'You are editing the English name, descriptions and dishes. Switch the language to Polski to change the Polish version. Category, vintage, alcohol, price and photo are shared by both versions.',
             'add_link' => 'Add wine',
             'edit_link' => 'Edit wine',
             'delete' => 'Delete wine',

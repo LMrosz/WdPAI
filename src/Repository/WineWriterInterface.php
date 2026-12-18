@@ -7,6 +7,7 @@ namespace App\Repository;
 use App\Dto\WineData;
 use App\Exception\DuplicateWineException;
 use App\Model\Wine;
+use App\Service\Locale;
 
 /** Zapis win (dodawanie, edycja, usuwanie); odczyt jest w WineRepositoryInterface. */
 interface WineWriterInterface
@@ -14,16 +15,16 @@ interface WineWriterInterface
     /**
      * Wino w postaci wartości liczbowych, takiej jak w formularzu edycji (Wine ma gotowe napisy do wyświetlenia).
      */
-    public function findDataById(int $id): ?WineData;
+    public function findDataById(int $id, string $locale = Locale::DEFAULT): ?WineData;
 
     /** @throws DuplicateWineException gdy wino o tej nazwie i roczniku już istnieje */
-    public function create(WineData $data): Wine;
+    public function create(WineData $data, string $locale = Locale::DEFAULT): Wine;
 
     /**
      * @return bool false, gdy wina o takim id nie ma
      * @throws DuplicateWineException gdy nowa nazwa i rocznik zajmują już inne wino
      */
-    public function update(int $id, WineData $data): bool;
+    public function update(int $id, WineData $data, string $locale = Locale::DEFAULT): bool;
 
     /** Ścieżka zdjęcia wina (względem public/) albo null, gdy wino nie ma zdjęcia lub nie istnieje. */
     public function findImagePath(int $id): ?string;

@@ -18,7 +18,9 @@ use PDOException;
  *
  * Teksty win są w wersji podstawowej (polskiej) w tabeli wines, a tłumaczenia w wine_translations.
  * Odczyt dla widoków bierze tłumaczenie w języku bieżącego żądania pole po polu (COALESCE),
- * więc pole bez tłumaczenia zostaje po polsku. Formularz edycji czyta i zapisuje wersję podstawową.
+ * więc pole bez tłumaczenia zostaje po polsku. Formularz edycji pracuje na wersji w języku interfejsu:
+ * po polsku na wersji podstawowej, w innym języku na tłumaczeniu (teksty i potrawy), a pola wspólne
+ * dla wszystkich języków (rodzaj, rocznik, alkohol, cena, zdjęcie) zawsze zapisuje w tabeli wines.
  *
  * Wine przechowuje ceny i moc jako gotowe napisy do wyświetlenia („165 zł”, „13,5%”),
  * więc repozytorium składa je z liczb z bazy przy odczycie. Zapis przyjmuje DTO WineData
@@ -29,10 +31,6 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
     use RunsInTransaction;
 
     private const UNIQUE_VIOLATION = '23505';
-
-    /** Kolumny wersji podstawowej (formularz edycji). */
-    private const COLUMNS = 'id, name, category, type, grape, vintage, abv, award, notes, story,
-        aroma, palate, finish, serving, cellaring, price, image_path';
 
     /** Zapytanie dla widoków: wersja podstawowa z nałożonym tłumaczeniem (parametr :locale). */
     private const LOCALIZED_SELECT = 'SELECT w.id, COALESCE(t.name, w.name) AS name, w.category,
@@ -92,10 +90,11 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
         return $this->mapRows($statement->fetchAll());
     }
 
-    public function findDataById(int $id): ?WineData
+    public function findDataById(int $id, string $locale = Locale::DEFAULT): ?WineData
     {
-        $statement = $this->database->prepare('SELECT ' . self::COLUMNS . ' FROM wines WHERE id = :id');
-        $statement->execute(['id' => $id]);
+        // tłumaczenie nałożone na wersję podstawową; dla języka podstawowego tłumaczenia nie ma, więc wychodzą dane z wines
+        $statement = $this->database->prepare(self::LOCALIZED_SELECT . ' WHERE w.id = :id');
+        $statement->execute(['locale' => $locale, 'id' => $id]);
         $row = $statement->fetch();
 
         if ($row === false) {
@@ -118,18 +117,19 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
             finish: $row['finish'],
             serving: $row['serving'],
             cellaring: $row['cellaring'],
-            pairings: $this->loadPairings([$id])[$id] ?? [],
+            pairings: $this->translatedPairings($row['pairings_json'] ?? null) ?? $this->loadPairings([$id])[$id] ?? [],
         );
     }
 
     /**
      * Dodaje wino razem z potrawami (INSERT ... RETURNING id, w jednej transakcji)
-     * i zwraca encję z nadanym id.
+     * i zwraca encję z nadanym id. Wino dodane w innym języku niż podstawowy dostaje też tłumaczenie
+     * z tymi samymi tekstami: późniejsza edycja wersji polskiej nie zmieni wtedy tego, co wpisano po angielsku.
      */
-    public function create(WineData $data): Wine
+    public function create(WineData $data, string $locale = Locale::DEFAULT): Wine
     {
         try {
-            $id = $this->inTransaction(function () use ($data): int {
+            $id = $this->inTransaction(function () use ($data, $locale): int {
                 $statement = $this->database->prepare(
                     'INSERT INTO wines (name, category, type, grape, vintage, abv, award, notes, story,
                                         aroma, palate, finish, serving, cellaring, price)
@@ -142,6 +142,10 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
 
                 $this->replacePairings($id, $data->pairings);
 
+                if ($locale !== Locale::DEFAULT) {
+                    $this->saveTranslation($id, $locale, $data);
+                }
+
                 return $id;
             });
         } catch (\Throwable $exception) {
@@ -151,9 +155,16 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
         return $this->findById($id) ?? throw new \LogicException('Wino zniknęło tuż po zapisie.');
     }
 
-    /** Zmienia wszystkie pola wina o podanym id; zwraca false, gdy takiego wina nie ma. */
-    public function update(int $id, WineData $data): bool
+    /**
+     * Zmienia wino o podanym id; zwraca false, gdy takiego wina nie ma. W języku podstawowym zmienia wszystkie
+     * pola w tabeli wines, a w innym języku tylko pola wspólne w wines, teksty i potrawy zapisuje w tłumaczeniu.
+     */
+    public function update(int $id, WineData $data, string $locale = Locale::DEFAULT): bool
     {
+        if ($locale !== Locale::DEFAULT) {
+            return $this->updateTranslated($id, $data, $locale);
+        }
+
         try {
             return $this->inTransaction(function () use ($id, $data): bool {
                 $statement = $this->database->prepare(
@@ -177,6 +188,74 @@ final class PostgresWineRepository implements WineRepositoryInterface, WineWrite
         } catch (\Throwable $exception) {
             throw $this->translate($exception);
         }
+    }
+
+    /** Edycja w języku innym niż podstawowy: pola wspólne w wines, teksty i potrawy w wine_translations. */
+    private function updateTranslated(int $id, WineData $data, string $locale): bool
+    {
+        try {
+            return $this->inTransaction(function () use ($id, $data, $locale): bool {
+                $statement = $this->database->prepare(
+                    'UPDATE wines
+                     SET category = :category, vintage = :vintage, abv = :abv, price = :price,
+                         updated_at = CURRENT_TIMESTAMP
+                     WHERE id = :id'
+                );
+                $statement->execute([
+                    'category' => $data->category,
+                    'vintage' => $data->vintage,
+                    'abv' => $data->abv,
+                    'price' => $data->price,
+                    'id' => $id,
+                ]);
+
+                if ($statement->rowCount() === 0) {
+                    return false;
+                }
+
+                $this->saveTranslation($id, $locale, $data);
+
+                return true;
+            });
+        } catch (\Throwable $exception) {
+            throw $this->translate($exception);
+        }
+    }
+
+    /**
+     * Zapisuje (albo nadpisuje) tłumaczenie wina: teksty i listę potraw. Lista trafia do kolumny tablicowej
+     * jako JSON zamieniony w bazie na tablicę, więc wartości nadal idą parametrem, bez sklejania SQL.
+     */
+    private function saveTranslation(int $id, string $locale, WineData $data): void
+    {
+        $statement = $this->database->prepare(
+            'INSERT INTO wine_translations (wine_id, locale, name, type, grape, award, notes, story, aroma,
+                                            palate, finish, serving, cellaring, pairings)
+             VALUES (:wine_id, :locale, :name, :type, :grape, :award, :notes, :story, :aroma,
+                     :palate, :finish, :serving, :cellaring,
+                     ARRAY(SELECT json_array_elements_text(CAST(:pairings AS json)))::varchar(150)[])
+             ON CONFLICT (wine_id, locale) DO UPDATE SET
+                 name = EXCLUDED.name, type = EXCLUDED.type, grape = EXCLUDED.grape, award = EXCLUDED.award,
+                 notes = EXCLUDED.notes, story = EXCLUDED.story, aroma = EXCLUDED.aroma,
+                 palate = EXCLUDED.palate, finish = EXCLUDED.finish, serving = EXCLUDED.serving,
+                 cellaring = EXCLUDED.cellaring, pairings = EXCLUDED.pairings'
+        );
+        $statement->execute([
+            'wine_id' => $id,
+            'locale' => $locale,
+            'name' => $data->name,
+            'type' => $data->type,
+            'grape' => $data->grape,
+            'award' => $data->award,
+            'notes' => $data->notes,
+            'story' => $data->story,
+            'aroma' => $data->aroma,
+            'palate' => $data->palate,
+            'finish' => $data->finish,
+            'serving' => $data->serving,
+            'cellaring' => $data->cellaring,
+            'pairings' => json_encode(array_values($data->pairings), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ]);
     }
 
     public function findImagePath(int $id): ?string

@@ -82,6 +82,7 @@ return [
             'create_title' => 'Dodaj wino do katalogu',
             'edit_title' => 'Edytuj wino',
             'required_note' => 'Pola oznaczone gwiazdką (*) są wymagane.',
+            'language_note' => 'Edytujesz polską wersję nazwy, opisów i potraw. Angielską zmienisz po przełączeniu języka na English. Rodzaj, rocznik, alkohol, cena i zdjęcie są wspólne dla obu wersji.',
             'add_link' => 'Dodaj wino',
             'edit_link' => 'Edytuj wino',
             'delete' => 'Usuń wino',
