@@ -16,6 +16,7 @@ return [
 
     'nav' => [
         'label' => 'Main navigation',
+        'menu' => 'Menu',
         'skip' => 'Skip to main content',
         'home' => 'Home',
         'wines' => 'Our wines',

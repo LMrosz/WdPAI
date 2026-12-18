@@ -21,6 +21,7 @@ return [
 
     'nav' => [
         'label' => 'Nawigacja główna',
+        'menu' => 'Menu',
         'skip' => 'Przejdź do treści',
         'home' => 'Strona główna',
         'wines' => 'Nasze wina',

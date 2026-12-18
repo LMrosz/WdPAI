@@ -94,7 +94,8 @@ final class TranslationsTest extends TestCase
         $pl = $this->flatten($this->load('content.php'));
         $en = $this->flatten($this->load('content.en.php'));
         // te same napisy w obu językach bywają poprawne: znaczniki, liczby, kody błędów, nazwy własne
-        $properNames = '/^(Corvo Bianco|VinoKeep|Administrator|Sepremento.*|Geralt.*)$/u';
+        // i słowa brzmiące tak samo po polsku i angielsku (Menu)
+        $properNames = '/^(Corvo Bianco|VinoKeep|Administrator|Menu|Sepremento.*|Geralt.*)$/u';
 
         foreach ($en as $key => $text) {
             $withoutPlaceholders = (string) preg_replace('/\{[a-z0-9_.]+\}/i', '', $text);
