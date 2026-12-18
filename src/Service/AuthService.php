@@ -17,8 +17,13 @@ use App\Repository\UserRepositoryInterface;
  */
 final class AuthService
 {
-    /** Skrót "na zapas", żeby logowanie na nieistniejący adres trwało tyle samo co na istniejący. */
-    private static ?string $dummyHash = null;
+    /**
+     * Skrót "na zapas" (bcrypt losowego tekstu, koszt 10 jak skróty kont), żeby logowanie na nieistniejący
+     * adres wykonywało dokładnie jedno password_verify, tak jak na istniejący. Musi być stałą: liczony
+     * przez password_hash() przy każdym żądaniu (PHP-FPM nie pamięta zmiennych statycznych między
+     * żądaniami) dokładał drugą operację bcrypt, a różnica ok. 40 ms zdradzała, że konta nie ma.
+     */
+    private const DUMMY_HASH = '$2y$10$iPxB9aTP/0KF/iMFQMsmEuwc02ZjXpAq.GSI/vrIgHfu6Qy7UzEeC';
 
     public function __construct(private readonly UserRepositoryInterface $users)
     {
@@ -57,7 +62,7 @@ final class AuthService
         }
 
         if ($user === null) {
-            password_verify($password, self::dummyHash());
+            password_verify($password, self::DUMMY_HASH);
 
             return null;
         }
@@ -71,10 +76,5 @@ final class AuthService
         }
 
         return $user;
-    }
-
-    private static function dummyHash(): string
-    {
-        return self::$dummyHash ??= password_hash('dummy-password-for-timing', PASSWORD_DEFAULT);
     }
 }
