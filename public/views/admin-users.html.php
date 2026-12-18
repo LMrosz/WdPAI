@@ -3,8 +3,7 @@
  * Panel kont użytkowników. Lista nie jest renderowana na serwerze: public/js/users.js pobiera ją
  * z GET /api/users (Fetch API) i rysuje wiersze, a zmiany wysyła przez DELETE i PATCH.
  *
- * @var bool $canManageAdmins czy zalogowana osoba jest właścicielem (może nadawać role)
- * @var list<string> $assignableRoles kody ról, które właściciel może nadać
+ * @var list<string> $assignableRoles kody ról, które administrator może nadać innym kontom
  */
 ?>
 <main id="main" tabindex="-1" class="page catalog-page">

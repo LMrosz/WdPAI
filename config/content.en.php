@@ -208,7 +208,7 @@ return [
     'login' => [
         'page_title' => 'Log in — {site.name}',
         'title' => 'Log in to {site.name}',
-        'intro' => 'Log in as a guest, cellar master or winery owner.',
+        'intro' => 'Log in as a guest, cellar master or administrator.',
         'legend' => 'Login details',
         'email' => 'E-mail address',
         'password' => 'Password',
@@ -285,7 +285,6 @@ return [
         'GUEST' => 'Guest',
         'CELLAR_MASTER' => 'Cellar master',
         'ADMIN' => 'Administrator',
-        'WINERY_OWNER' => 'Winery owner',
     ],
 
     'permissions' => [
@@ -293,7 +292,6 @@ return [
         'manage_wines' => 'Adding and editing wines',
         'delete_wines' => 'Removing wines from the catalog',
         'manage_users' => 'Blocking and deleting user accounts',
-        'manage_admins' => 'Granting and revoking the administrator role and managing administrators',
     ],
 
     // The /admin/users panel. The rows of the list are built by public/js/users.js, so the whole section is sent to the
@@ -301,7 +299,7 @@ return [
     'admin' => [
         'page_title' => 'Users — {site.name}',
         'title' => 'Users',
-        'intro' => 'Block an account so that the user cannot log in, or delete it permanently. The winery owner can also grant the administrator role.',
+        'intro' => 'Block an account so that the user cannot log in, delete it permanently or change its role. You cannot block, delete or demote your own account.',
         'list_label' => 'List of accounts',
         'loading' => 'Loading users…',
         'no_javascript' => 'The users panel requires JavaScript to be enabled.',
@@ -358,9 +356,6 @@ return [
         'user_not_found' => 'This account no longer exists. Refresh the list.',
         'invalid_body' => 'The data in the request is invalid.',
         'self_action' => 'You cannot do this with your own account.',
-        'owner_protected' => 'The winery owner’s account is protected.',
-        'admin_protected' => 'Only the winery owner manages administrator accounts.',
-        'owner_only' => 'Only the winery owner grants roles.',
         'role_not_assignable' => 'This role cannot be granted.',
         'conflict' => 'This request conflicts with the current state. Refresh the page and try again.',
         'invalid_seats' => 'Enter a number of people from 1 to 12.',

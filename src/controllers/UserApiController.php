@@ -65,11 +65,11 @@ final class UserApiController extends AppController
 
     /**
      * PATCH /api/users/{id}/role – zmienia rolę konta. Ciało: {"role": "ADMIN"}.
-     * Tylko właściciel winnicy (uprawnienie ManageAdmins); w ten sposób deleguje administratorów.
+     * Administrator (uprawnienie ManageUsers) nadaje role innym kontom; własnej roli nie zmieni (422).
      */
     public function role(string $id): void
     {
-        $actor = $this->authorizeChange(Permission::ManageAdmins);
+        $actor = $this->authorizeChange(Permission::ManageUsers);
 
         $targetId = $this->idFromPath($id);
         $code = $this->jsonBody()['role'] ?? null;

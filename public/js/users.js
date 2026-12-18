@@ -2,7 +2,7 @@
  * Panel kont użytkowników (/admin/users) oparty na Fetch API. Strona przychodzi z serwera bez listy:
  * ten skrypt pobiera ją z GET /api/users, rysuje wiersze i wysyła zmiany bez przeładowania strony:
  *   - PATCH  /api/users/{id}/block  blokowanie i odblokowanie konta,
- *   - PATCH  /api/users/{id}/role   zmiana roli (przycisk widzi tylko właściciel winnicy),
+ *   - PATCH  /api/users/{id}/role   zmiana roli innego konta (lista ról przy każdym cudzym koncie),
  *   - DELETE /api/users/{id}        usunięcie konta (po potwierdzeniu w wierszu).
  *
  * Stany interfejsu: wczytywanie, lista, pusta lista, błąd sieci i błąd odpowiedzi API (z przyciskiem

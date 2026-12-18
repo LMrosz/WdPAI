@@ -10,12 +10,9 @@ enum Permission: string
     /** Dodawanie nowych win i edycja istniejących. */
     case ManageWines = 'manage_wines';
 
-    /** Usuwanie win z katalogu (nieodwracalne, więc tylko dla administratorów i właściciela). */
+    /** Usuwanie win z katalogu (nieodwracalne, więc tylko dla administratorów). */
     case DeleteWines = 'delete_wines';
 
-    /** Panel kont: lista użytkowników, blokowanie i usuwanie kont zwykłych użytkowników. */
+    /** Panel kont: lista użytkowników, blokowanie, usuwanie i nadawanie ról (poza własnym kontem). */
     case ManageUsers = 'manage_users';
-
-    /** Zarządzanie administratorami (nadawanie i odbieranie roli, blokowanie, usuwanie): tylko właściciel. */
-    case ManageAdmins = 'manage_admins';
 }
