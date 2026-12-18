@@ -46,6 +46,39 @@ function initReservations(root) {
         errorBox.hidden = message === '';
     }
 
+    const rowErrorId = (row) => `session-${row.dataset.sessionId}-error`;
+
+    /**
+     * Błąd jednego terminu pokazujemy w jego wierszu, przy polu liczby osób, a nie nad listą: tam patrzy
+     * użytkownik, a lista bywa długa (na telefonie komunikat nad nią byłby daleko poza ekranem).
+     */
+    function showRowError(row, message, field = null) {
+        let note = document.getElementById(rowErrorId(row));
+
+        if (note === null) {
+            note = element('p', 'field-error session-error');
+            note.id = rowErrorId(row);
+            note.setAttribute('role', 'alert');
+        }
+
+        note.textContent = message;
+        row.append(note);
+
+        if (field !== null) {
+            field.setAttribute('aria-invalid', 'true');
+            field.setAttribute('aria-describedby', note.id);
+        }
+    }
+
+    function clearRowError(row) {
+        document.getElementById(rowErrorId(row))?.remove();
+
+        for (const field of row.querySelectorAll('[aria-invalid]')) {
+            field.removeAttribute('aria-invalid');
+            field.removeAttribute('aria-describedby');
+        }
+    }
+
     /** Wolne miejsca w tym samym zapisie co tekst z serwera (tastings.seats_free i seats_none). */
     function seatsLabel(session) {
         return session.seatsFree > 0
@@ -81,6 +114,13 @@ function initReservations(root) {
             row.append(booking);
         }
 
+        // komunikat błędu (np. po 409 i odświeżeniu terminów) zostaje pod nowym formularzem
+        const note = document.getElementById(rowErrorId(row));
+
+        if (note !== null) {
+            row.append(note);
+        }
+
         if (hadFocus) {
             (booking?.querySelector('button, input') ?? row).focus?.();
         }
@@ -107,6 +147,7 @@ function initReservations(root) {
         button.setAttribute('aria-label', format(text.book_label, { date: session.label }));
 
         form.append(label, input, button);
+        input.addEventListener('input', () => clearRowError(rows.get(session.id)));
         form.addEventListener('submit', (event) => {
             event.preventDefault();
             book(session, input, form);
@@ -123,10 +164,38 @@ function initReservations(root) {
         box.dataset.sessionBooking = '';
         button.type = 'button';
         button.setAttribute('aria-label', format(text.cancel_label, { date: session.label }));
-        button.addEventListener('click', () => cancel(session, box));
+        button.addEventListener('click', () => askToCancel(session, box));
         box.append(info, button);
 
         return box;
+    }
+
+    /**
+     * Anulowanie zwalnia miejsca, które od razu może zająć ktoś inny, więc przycisk zamienia się
+     * na pytanie z potwierdzeniem w tym samym wierszu (tak jak usuwanie konta w panelu użytkowników).
+     */
+    function askToCancel(session, box) {
+        const original = [...box.children];
+        const question = element('p', 'session-question', format(text.cancel_question, { date: session.label }));
+        const confirm = element('button', 'button button--small button-danger', text.cancel_confirm);
+        const keep = element('button', 'button button--small', text.cancel_keep);
+
+        question.id = `cancel-question-${session.id}`;
+        confirm.type = 'button';
+        keep.type = 'button';
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-labelledby', question.id);
+        box.replaceChildren(question, confirm, keep);
+
+        keep.addEventListener('click', () => {
+            box.removeAttribute('role');
+            box.removeAttribute('aria-labelledby');
+            box.replaceChildren(...original);
+            box.querySelector('button')?.focus();
+        });
+
+        confirm.addEventListener('click', () => cancel(session, box, original));
+        keep.focus();
     }
 
     function setBusy(container, busy) {
@@ -138,14 +207,16 @@ function initReservations(root) {
     }
 
     async function book(session, input, form) {
+        const row = rows.get(session.id);
         const seats = Number(input.value);
         const max = Number(input.max);
 
         setError('');
         setStatus('');
+        clearRowError(row);
 
         if (!Number.isInteger(seats) || seats < 1 || seats > max) {
-            setError(format(text.invalid_seats, { max }));
+            showRowError(row, format(text.invalid_seats, { max }), input);
             input.focus();
 
             return;
@@ -162,7 +233,7 @@ function initReservations(root) {
             setStatus(format(text.done_booked, { date: payload.session.label, seats: payload.reservation.seats, total: payload.reservation.total }));
         } catch (error) {
             setBusy(form, false);
-            setError(error.message);
+            showRowError(row, error.message);
 
             if (hadFocus) {
                 form.querySelector('button')?.focus();
@@ -175,11 +246,13 @@ function initReservations(root) {
         }
     }
 
-    async function cancel(session, box) {
+    async function cancel(session, box, original) {
+        const row = rows.get(session.id);
         const hadFocus = box.contains(document.activeElement);
 
         setError('');
         setStatus('');
+        clearRowError(row);
         setBusy(box, true);
 
         try {
@@ -188,8 +261,12 @@ function initReservations(root) {
             renderSession(payload.session, hadFocus);
             setStatus(format(text.done_cancelled, { date: payload.session.label }));
         } catch (error) {
+            // rezerwacja nadal istnieje, więc zamiast pytania wraca informacja i przycisk "Anuluj"
+            box.removeAttribute('role');
+            box.removeAttribute('aria-labelledby');
+            box.replaceChildren(...original);
             setBusy(box, false);
-            setError(error.message);
+            showRowError(row, error.message);
 
             if (hadFocus) {
                 box.querySelector('button')?.focus();

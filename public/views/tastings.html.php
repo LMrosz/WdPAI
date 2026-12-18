@@ -22,7 +22,7 @@
             <?php require __DIR__ . '/partials/currency-note.html.php'; ?>
         </header>
 
-        <?php /* wynik rezerwacji i błędy; ukryte do czasu uruchomienia skryptu */ ?>
+        <?php /* wynik rezerwacji i błąd odświeżania terminów (błąd konkretnego terminu pokazuje się w jego wierszu); ukryte do czasu uruchomienia skryptu */ ?>
         <p class="form-status" role="status" data-reservations-status hidden></p>
         <p class="form-errors" role="alert" data-reservations-error hidden></p>
 

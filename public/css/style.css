@@ -910,6 +910,19 @@ select:disabled {
   font-weight: 600;
 }
 
+/* błąd terminu (zła liczba osób, brak miejsc) w wierszu tego terminu, pod formularzem,
+   oraz pytanie "Anulować rezerwację…?" nad przyciskami potwierdzenia */
+.session-error,
+.session-question {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.session-booking input[aria-invalid="true"] {
+  border-color: var(--color-error);
+  border-width: 2px;
+}
+
 /* Katalog (wina, degustacje): Grid z kartami, liczba kolumn dopasowuje się do szerokości */
 .catalog-page {
   padding-block: var(--space-xl);
