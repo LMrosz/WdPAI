@@ -4,17 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Plik jest za duży / File too large — Corvo Bianco</title>
-    <script>
-        // Ten sam motyw co w aplikacji (wybór użytkownika albo ustawienie systemu), ustawiany przed pierwszym renderem.
-        (function () {
-            var theme = null;
-            try { theme = localStorage.getItem('theme'); } catch (error) {}
-            if (theme !== 'light' && theme !== 'dark') {
-                theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            }
-            document.documentElement.dataset.theme = theme;
-        })();
-    </script>
+    <!-- ten sam motyw co w aplikacji (wybór użytkownika albo ustawienie systemu), ustawiany przed pierwszym renderem -->
+    <script src="/js/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
