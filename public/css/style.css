@@ -732,6 +732,13 @@ textarea::placeholder {
   width: min(100%, 44rem);
 }
 
+/* Podpowiedzi nad formularzem tekstów serwisu: jeden blok z odstępem od pierwszej sekcji */
+.content-notes {
+  display: grid;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-lg);
+}
+
 button.button {
   font-family: inherit;
   cursor: pointer;

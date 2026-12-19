@@ -17,6 +17,9 @@
                         <?php if ($canManageUsers): ?>
                             <li><a href="/admin/users"<?= $activePage === 'admin' ? ' aria-current="page"' : '' ?>><?= $t('nav.admin') ?></a></li>
                         <?php endif; ?>
+                        <?php if ($canManageContent): ?>
+                            <li><a href="/admin/content"<?= $activePage === 'content' ? ' aria-current="page"' : '' ?>><?= $t('nav.content') ?></a></li>
+                        <?php endif; ?>
                         <li><a href="/account"<?= $activePage === 'account' ? ' aria-current="page"' : '' ?>><?= $t('nav.account') ?></a></li>
                         <li>
                             <form action="/logout" method="post" class="logout-form">

@@ -25,6 +25,7 @@ return [
         'login' => 'Log in',
         'account' => 'My account',
         'admin' => 'Users',
+        'content' => 'Content',
         'logout' => 'Log out',
     ],
 
@@ -292,7 +293,8 @@ return [
         'base' => 'Browsing wines and tastings',
         'manage_wines' => 'Adding and editing wines',
         'delete_wines' => 'Removing wines from the catalog',
-        'manage_users' => 'Blocking and deleting user accounts',
+        'manage_users' => 'Blocking, deleting and assigning roles to user accounts',
+        'manage_content' => 'Editing site texts: winery name, home page, “About the winery” and footer',
     ],
 
     // The /admin/users panel. The rows of the list are built by public/js/users.js, so the whole section is sent to the
@@ -330,6 +332,51 @@ return [
     ],
 
     // Bookings on /tastings (public/js/reservations.js); the section is sent to the browser in #js-messages.
+    'admin_content' => [
+        'page_title' => 'Site texts — {site.name}',
+        'title' => 'Site texts',
+        'intro' => 'Change the winery name and the texts of the home page, the “About the winery” page and the footer. Changes are visible as soon as you save them.',
+        'language_note' => 'You are editing the English texts. Switch the language to Polski to change the Polish version. A field you leave unchanged keeps its default text.',
+        'placeholders' => 'In the texts you can use the {site.name} placeholder (winery name), and {year} (current year) in the footer.',
+        'last_change' => 'Last change in this language version: {date}, {author}.',
+        'unknown_author' => 'account since deleted',
+        'defaults_only' => 'This language version uses the default texts.',
+        'section_brand' => 'Brand',
+        'section_home' => 'Home page',
+        'section_about' => 'About the winery',
+        'section_footer' => 'Footer',
+        'fields' => [
+            'site_name' => 'Winery name',
+            'site_tagline' => 'Tagline under the name',
+            'home_eyebrow' => 'Eyebrow',
+            'home_title' => 'Title',
+            'home_intro' => 'Introduction',
+            'home_cta' => 'Button text',
+            'home_stats' => 'Statistics',
+            'about_eyebrow' => 'Eyebrow',
+            'about_title' => 'Title',
+            'about_intro' => 'Introduction',
+            'about_history' => 'History',
+            'about_facts' => 'At a glance',
+            'about_estate_intro' => 'Introduction to the estate description',
+            'about_features' => 'Estate features',
+            'footer_rights' => 'Copyright',
+            'footer_powered' => 'Platform',
+        ],
+        'hint_lines' => 'Each line is a separate item (at most {max}).',
+        'hint_pairs' => 'On each line: label | value (at most {max} lines).',
+        'save' => 'Save texts',
+        'reset' => 'Restore the default texts',
+        'reset_warning' => 'All changes in this language version will be removed and the texts from the configuration will return.',
+        'reset_confirm' => 'Yes, restore the defaults',
+        'errors' => [
+            'pair_format' => 'Line {line} must have the form: label | value.',
+            'too_many_items' => 'Enter at most {max} items.',
+            'item_too_long' => 'A single item can have at most {max} characters.',
+        ],
+    ],
+
+
     'reservations' => [
         'seats_label' => 'Number of people',
         'book' => 'Book',
@@ -417,6 +464,8 @@ return [
         'wine_created' => 'The wine has been added to the catalog.',
         'wine_updated' => 'The changes to the wine have been saved.',
         'wine_deleted' => 'The wine has been removed from the catalog.',
+        'content_saved' => 'The texts have been saved.',
+        'content_reset' => 'The default texts have been restored.',
     ],
 
     'footer' => [
