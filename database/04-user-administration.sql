@@ -21,13 +21,16 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS is_blocked BOOLEAN NOT NULL DEFAULT F
 
 -- Właściciel jest jeden: częściowy indeks UNIQUE obejmuje tylko wiersze z rolą WINERY_OWNER,
 -- więc druga taka rola kończy się błędem 23505. Id roli trzeba wstawić do polecenia dynamicznie,
--- bo predykat indeksu nie może zawierać podzapytania.
+-- bo predykat indeksu nie może zawierać podzapytania. Po migracji 12 roli już nie ma, więc ponowne
+-- uruchomienie skryptu pomija indeks zamiast kończyć się błędem.
 DO $$
 BEGIN
-    EXECUTE format(
-        'CREATE UNIQUE INDEX IF NOT EXISTS users_single_owner_idx ON users (role_id) WHERE role_id = %s',
-        (SELECT id FROM roles WHERE code = 'WINERY_OWNER')
-    );
+    IF EXISTS (SELECT 1 FROM roles WHERE code = 'WINERY_OWNER') THEN
+        EXECUTE format(
+            'CREATE UNIQUE INDEX IF NOT EXISTS users_single_owner_idx ON users (role_id) WHERE role_id = %s',
+            (SELECT id FROM roles WHERE code = 'WINERY_OWNER')
+        );
+    END IF;
 END
 $$;
 
