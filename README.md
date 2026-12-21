@@ -1,5 +1,7 @@
 # VinoKeep
 
+[![Testy](https://github.com/LMrosz/WdPAI/actions/workflows/tests.yml/badge.svg)](https://github.com/LMrosz/WdPAI/actions/workflows/tests.yml)
+
 VinoKeep to aplikacja webowa dla winnic: prezentuje ofertę (wina, degustacje, historię posiadłości), przyjmuje rezerwacje degustacji i daje zespołowi panel do prowadzenia katalogu, kont i tekstów serwisu. Projekt na kurs „Wstęp do Projektowania Aplikacji Internetowych” (WdPAI), napisany w PHP 8.3 we własnej architekturze MVC, bez frameworka. Domyślna treść jest przygotowana dla winnicy Corvo Bianco, ale nazwa winnicy i napisy nie są wpisane w kod: leżą w katalogach tekstów, a najważniejsze z nich administrator zmienia w panelu.
 
 ## Opis problemu i główne funkcje
@@ -117,7 +119,7 @@ WdPAI/
 ├── database/             # 01–13: schemat, indeksy, dane demonstracyjne i migracje
 │   └── export/           # vinokeep-export.sql: pełny eksport bazy
 ├── docker/               # obrazy i konfiguracja: nginx (HTTPS, nagłówki), php (security.ini, xdebug.ini), cron, db
-├── docs/screenshots/     # zrzuty ekranu do README
+├── docs/                 # screenshots/ (zrzuty ekranu do README), wcag/ (pełne raporty Lighthouse w HTML)
 ├── public/               # document root: index.php, css/, js/, views/, uploads/wines/
 ├── src/
 │   ├── controllers/      # AppController i kontrolery obszarów (wina, degustacje, konta, panel, API)
@@ -127,8 +129,10 @@ WdPAI/
 │   ├── Database.php      # jedyne miejsce tworzące połączenie PDO
 │   └── Routing.php
 ├── tests/                # PHPUnit (Model/, Service/, Support/)
+├── .github/workflows/    # tests.yml: składnia PHP i PHPUnit w GitHub Actions przy każdym pushu i PR
 ├── docker-compose.yaml
 ├── .env.example
+├── .gitattributes        # LF w repozytorium; skrypty i konfiguracja kontenerów zawsze LF, także na Windowsie
 └── AGENTS.md             # zasady pracy z asystentem AI
 ```
 
@@ -529,7 +533,7 @@ docker compose exec php composer install --no-interaction
 docker compose exec php vendor/bin/phpunit
 ```
 
-Wynik z 19 grudnia 2026: `OK (106 tests, 738 assertions)`, bez ostrzeżeń.
+Wynik z 19 grudnia 2026: `OK (106 tests, 738 assertions)`, bez ostrzeżeń. Te same testy i `php -l` dla każdego pliku PHP uruchamia GitHub Actions (`.github/workflows/tests.yml`) przy każdym pushu i Pull Requeście; wynik pokazuje odznaka „Testy” na początku README i karta Actions w repozytorium.
 
 ## Raport WCAG
 
@@ -545,6 +549,8 @@ Wynik z 19 grudnia 2026: `OK (106 tests, 738 assertions)`, bez ostrzeżeń.
 | kontrast policzony wzorem WCAG | 3492 teksty z tych samych 88 przebiegów (bez tekstów na gradiencie) | 0 poniżej progu 4,5:1 (3:1 dla dużego tekstu) |
 
 ![Wynik Lighthouse dla strony głównej z datą i wersją narzędzia](docs/screenshots/lighthouse-accessibility-home.png)
+
+Pełne raporty Lighthouse (HTML, z listą zaliczonych audytów i zrzutem strony) są w [`docs/wcag/`](docs/wcag/): po dwa na widok, np. [strona główna, komputer](docs/wcag/lighthouse-home-desktop.html), [teksty serwisu, telefon](docs/wcag/lighthouse-admin-content-mobile.html). Raport otwiera się w przeglądarce po pobraniu pliku albo sklonowaniu repozytorium.
 
 **Kontrole ręczne:** obsługa klawiaturą w logicznej kolejności z widocznym fokusem (obrys 3 px); brak poziomego przewijania przy 320, 375, 768 i 1280 px; kontrast tekstu na gradiencie hero zmierzony na pikselach (najgorzej 5,7:1 w motywie ciemnym i 6,7:1 w jasnym, wymóg 4,5:1); wyłączone animacje przy `prefers-reduced-motion`. Pola rozwijane języka i waluty: Enter otwiera listę, Tab przechodzi do opcji, Escape zamyka listę i wraca na przycisk; przycisk ma 44 px wysokości i nazwę „Język: Polski” z widocznym tekstem (2.5.3), odsyłacze mają `lang` i `hreflang` (3.1.2). Lista jest zbudowana na `<details>` z odsyłaczami, a nie na `<select>` przełączającym stronę przy zmianie wartości, co łamałoby 3.2.2 On Input. Audyt nie obejmował czytnika ekranu.
 
@@ -702,6 +708,8 @@ Układ jest mobile-first z jednym punktem przełamania `@media (min-width: 64rem
 - Mobile-first, jeden breakpoint desktopowy (`min-width: 64rem`).
 - Bez skryptów i stylów inline (blokuje je CSP).
 - Sekrety wyłącznie w `.env` (wzór: `.env.example`).
+- Końce linii ustala `.gitattributes`: w repozytorium LF, a pliki czytane przez kontenery (`*.sh`, `*.conf`, `*.ini`, `Dockerfile`, `crontab`) mają LF także na dysku.
+- Każdy push i Pull Request przechodzi przez GitHub Actions (`php -l` i PHPUnit); gałęzi z czerwonym wynikiem nie scalamy do `main`.
 - Zasady dla asystenta AI: `AGENTS.md`.
 
 ## Autorzy i zakres odpowiedzialności

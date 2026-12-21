@@ -1,0 +1,34 @@
+# Testy przy każdym pushu i Pull Requeście: składnia każdego pliku PHP i PHPUnit.
+# Testy nie łączą się z bazą (tests/bootstrap.php podmienia źródło tekstów z panelu na atrapę w pamięci),
+# więc wystarczy samo PHP z rozszerzeniami jak w obrazie docker/php/Dockerfile.
+name: Testy
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, fileinfo, openssl, pdo_pgsql
+          coverage: none
+          tools: composer:v2
+
+      - name: Składnia PHP
+        run: find src public config bin tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Zależności Composera
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit

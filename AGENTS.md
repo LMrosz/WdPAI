@@ -92,7 +92,7 @@ Jeden arkusz `public/css/style.css`, system „Terroir & Heritage Luxe”.
 - Do logów nie trafiają hasła, tokeny ani całe `$_POST`; nie wyłączaj `zend.exception_ignore_args` ani `display_errors=0` (`docker/php/security.ini`, `public/index.php`).
 - Sekrety tylko w `.env`; nowa zmienna trafia też do `.env.example` (bez prawdziwej wartości) i do README.
 - Bez nowych frameworków i dużych bibliotek bez zgody użytkownika; nie edytuj `vendor/`.
-- Zachowuj zakres zadania i nie zmieniaj niezwiązanych plików. Pliki mają w katalogu roboczym końcówki CRLF — nie zmieniaj ich masowo.
+- Zachowuj zakres zadania i nie zmieniaj niezwiązanych plików. Końce linii ustala `.gitattributes`: w repozytorium LF, w katalogu roboczym na Windowsie CRLF, a pliki czytane przez kontenery (`*.sh`, `*.conf`, `*.ini`, `Dockerfile`, `docker/cron/crontab`) zawsze LF — nie zmieniaj ich masowo.
 
 ## Uruchamianie
 
@@ -116,6 +116,8 @@ docker compose exec db psql -U app -d app -v ON_ERROR_STOP=1 -f /docker-entrypoi
 - `php -l` dla każdego zmienionego pliku PHP, `composer dump-autoload` po zmianach klas.
 - Zmienione endpointy w działających kontenerach (`/`, `/wines`, `/tastings`, `/about`, `/login`, `/register`, nieistniejąca trasa → 404) i `docker compose logs` bez nowych błędów.
 - Przy zmianach CSS: 375 px i ≥ 1024 px bez poziomego przewijania, `:hover` i `:focus-visible` (Tab).
+- GitHub Actions (`.github/workflows/tests.yml`) uruchamia `php -l` i PHPUnit przy każdym pushu i PR; nowe rozszerzenie PHP w `docker/php/Dockerfile` dopisz też do `extensions` w tym workflow.
+- Po zmianie widoków powtórz audyt Lighthouse (kategoria Accessibility) i podmień raporty w `docs/wcag/` oraz zrzut `docs/screenshots/lighthouse-accessibility-home.png`.
 - Nie twierdź, że testy przeszły, jeżeli ich nie uruchomiono.
 
 ## Git
