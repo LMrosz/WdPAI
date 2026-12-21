@@ -80,6 +80,7 @@ abstract class AppController
             // adres bieżącej strony: po zmianie języka wracamy właśnie na niego
             'currentPath' => Locale::safeReturnPath($_SERVER['REQUEST_URI'] ?? '/'),
             'canManageUsers' => $this->can(Permission::ManageUsers),
+            'canManageContent' => $this->can(Permission::ManageContent),
         ];
     }
 

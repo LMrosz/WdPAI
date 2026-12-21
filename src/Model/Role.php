@@ -14,7 +14,8 @@ enum Role: string
     /**
      * Uprawnienia roli. Gość ma tylko to, co mają wszyscy (przeglądanie win i degustacji, a po zalogowaniu
      * rezerwacje), piwniczy zarządza katalogiem win, a administrator (może być ich wielu) dodatkowo usuwa
-     * wina i zarządza wszystkimi kontami, także innych administratorów: blokuje je, usuwa i nadaje role.
+     * wina, zarządza wszystkimi kontami, także innych administratorów (blokuje je, usuwa i nadaje role),
+     * oraz edytuje teksty serwisu w panelu.
      * Własnego konta administrator nie zablokuje, nie usunie ani nie zdegraduje (UserAdminService),
      * więc w systemie zawsze zostaje co najmniej jeden administrator.
      *
@@ -25,7 +26,7 @@ enum Role: string
         return match ($this) {
             self::Guest => [],
             self::CellarMaster => [Permission::ManageWines],
-            self::Admin => [Permission::ManageWines, Permission::DeleteWines, Permission::ManageUsers],
+            self::Admin => [Permission::ManageWines, Permission::DeleteWines, Permission::ManageUsers, Permission::ManageContent],
         };
     }
 

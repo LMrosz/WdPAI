@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 /*
  * Wszystkie teksty interfejsu i dane marki winnicy w jednym miejscu.
- * Dziś plik zwraca dane domyślne (winnica Corvo Bianco); docelowo te same klucze
- * będą pobierane z bazy i edytowane przez administratora, bez zmian w widokach.
+ * Plik zwraca dane domyślne (winnica Corvo Bianco). Część z nich (ContentEditor::FIELDS: nazwa winnicy,
+ * strona główna, „O winnicy”, stopka) administrator zmienia w panelu /admin/content; zmiany leżą w tabeli
+ * site_texts, a SiteContent nakłada je na te wartości, bez zmian w widokach.
  *
  * Wartości mogą zawierać znaczniki {klucz} — np. {site.name} — podstawiane
  * z innych wpisów, dzięki czemu zmiana nazwy winnicy zmienia wszystkie napisy.
@@ -30,6 +31,7 @@ return [
         'login' => 'Zaloguj się',
         'account' => 'Moje konto',
         'admin' => 'Użytkownicy',
+        'content' => 'Treści',
         'logout' => 'Wyloguj się',
     ],
 
@@ -297,7 +299,8 @@ return [
         'base' => 'Przeglądanie win i degustacji',
         'manage_wines' => 'Dodawanie i edycja win',
         'delete_wines' => 'Usuwanie win z katalogu',
-        'manage_users' => 'Blokowanie i usuwanie kont użytkowników',
+        'manage_users' => 'Blokowanie, usuwanie i nadawanie ról kontom użytkowników',
+        'manage_content' => 'Edycja tekstów serwisu: nazwa winnicy, strona główna, „O winnicy” i stopka',
     ],
 
     // Panel /admin/users. Wiersze listy buduje public/js/users.js, więc cała sekcja trafia do
@@ -335,6 +338,51 @@ return [
     ],
 
     // Rezerwacje na /tastings (public/js/reservations.js); sekcja trafia do przeglądarki w #js-messages.
+    'admin_content' => [
+        'page_title' => 'Teksty serwisu — {site.name}',
+        'title' => 'Teksty serwisu',
+        'intro' => 'Zmień nazwę winnicy, teksty strony głównej, strony „O winnicy” i stopki. Zmiany widać od razu po zapisaniu.',
+        'language_note' => 'Edytujesz polską wersję tekstów. Angielską zmienisz po przełączeniu języka na English. Pole, którego nie zmienisz, zostaje przy tekście domyślnym.',
+        'placeholders' => 'W tekstach możesz użyć znacznika {site.name} (nazwa winnicy), a w stopce {year} (bieżący rok).',
+        'last_change' => 'Ostatnia zmiana w tej wersji językowej: {date}, {author}.',
+        'unknown_author' => 'konto już usunięte',
+        'defaults_only' => 'Ta wersja językowa używa tekstów domyślnych.',
+        'section_brand' => 'Marka',
+        'section_home' => 'Strona główna',
+        'section_about' => 'O winnicy',
+        'section_footer' => 'Stopka',
+        'fields' => [
+            'site_name' => 'Nazwa winnicy',
+            'site_tagline' => 'Hasło pod nazwą',
+            'home_eyebrow' => 'Nadtytuł',
+            'home_title' => 'Tytuł',
+            'home_intro' => 'Wstęp',
+            'home_cta' => 'Tekst przycisku',
+            'home_stats' => 'Statystyki',
+            'about_eyebrow' => 'Nadtytuł',
+            'about_title' => 'Tytuł',
+            'about_intro' => 'Wstęp',
+            'about_history' => 'Historia',
+            'about_facts' => 'W skrócie',
+            'about_estate_intro' => 'Wstęp do opisu posiadłości',
+            'about_features' => 'Cechy posiadłości',
+            'footer_rights' => 'Prawa autorskie',
+            'footer_powered' => 'Platforma',
+        ],
+        'hint_lines' => 'Każdy wiersz to osobna pozycja (najwyżej {max}).',
+        'hint_pairs' => 'W każdym wierszu: etykieta | wartość (najwyżej {max} wierszy).',
+        'save' => 'Zapisz teksty',
+        'reset' => 'Przywróć teksty domyślne',
+        'reset_warning' => 'Wszystkie zmiany w tej wersji językowej zostaną usunięte i wrócą teksty z konfiguracji.',
+        'reset_confirm' => 'Tak, przywróć domyślne',
+        'errors' => [
+            'pair_format' => 'Wiersz {line} musi mieć postać: etykieta | wartość.',
+            'too_many_items' => 'Wpisz najwyżej {max} pozycji.',
+            'item_too_long' => 'Jedna pozycja może mieć najwyżej {max} znaków.',
+        ],
+    ],
+
+
     'reservations' => [
         'seats_label' => 'Liczba osób',
         'book' => 'Zarezerwuj',
@@ -427,6 +475,8 @@ return [
         'wine_created' => 'Wino zostało dodane do katalogu.',
         'wine_updated' => 'Zmiany w winie zostały zapisane.',
         'wine_deleted' => 'Wino zostało usunięte z katalogu.',
+        'content_saved' => 'Teksty zostały zapisane.',
+        'content_reset' => 'Przywrócono teksty domyślne.',
     ],
 
     'footer' => [

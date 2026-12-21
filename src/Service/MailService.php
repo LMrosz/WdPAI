@@ -101,7 +101,7 @@ final class MailService
 
         if ($this->content->text('site.locale') !== $locale) {
             // wiadomość w języku konta gościa, a nie w języku procesu (CRON działa w domyślnym)
-            $this->withContent(SiteContent::forLocale(dirname(__DIR__, 2) . '/config', $locale))
+            $this->withContent(SiteContent::localized($locale))
                 ->sendTastingReminder($reminder);
 
             return;
