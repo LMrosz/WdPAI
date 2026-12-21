@@ -128,7 +128,7 @@ WdPAI/
 │   ├── Model/, Dto/, Exception/
 │   ├── Database.php      # jedyne miejsce tworzące połączenie PDO
 │   └── Routing.php
-├── tests/                # PHPUnit (Model/, Service/, Support/)
+├── tests/                # PHPUnit (Controller/, Model/, Service/, Support/, RoutingTest.php)
 ├── .github/workflows/    # tests.yml: składnia PHP i PHPUnit w GitHub Actions przy każdym pushu i PR
 ├── docker-compose.yaml
 ├── .env.example
@@ -509,7 +509,7 @@ Eksport z 19 grudnia 2026 (migracje 01–13) zaimportowano z `ON_ERROR_STOP` do 
 
 ## Testy
 
-Testy jednostkowe PHPUnit 11 nie potrzebują bazy, sieci ani przeglądarki: repozytoria zastępują atrapy w pamięci (`tests/Support`), więc testy są izolowane i powtarzalne. Każda klasa ma przypadek poprawny i błędny.
+Testy jednostkowe PHPUnit 11 nie potrzebują bazy, sieci ani przeglądarki: repozytoria zastępują atrapy w pamięci, kontrolery testowe udostępniają pomocniki `AppController`, a obrazy do testów uploadu powstają w teście bajt po bajcie (`tests/Support`), więc testy są izolowane i powtarzalne. Każda klasa ma przypadek poprawny i błędny.
 
 | Plik | Co sprawdza |
 |---|---|
@@ -525,6 +525,9 @@ Testy jednostkowe PHPUnit 11 nie potrzebują bazy, sieci ani przeglądarki: repo
 | `Service/SiteContentTest.php`, `Service/TranslationsTest.php` | klucze, znaczniki `{…}`, scalanie tłumaczeń, kompletność katalogów PL i EN |
 | `Service/ContentEditorTest.php` | edycja tekstów: niezmieniony formularz nie zapisuje niczego, zapis tylko zmienionych pól, format „etykieta \| wartość”, limity pozycji i długości, etykiety pól w obu językach |
 | `Service/SiteContentOverridesTest.php` | nakładanie tekstów z panelu: lista podmieniana w całości, zmiana polska widoczna w angielskim tylko dla nietłumaczonych kluczy, klucze spoza listy pomijane |
+| `RoutingTest.php` | router: trasa stała, parametr przekazany jako tekst (także kilka parametrów), query string pominięty przy dopasowaniu, `/wines/new` przed `/wines/{id}`, ta sama ścieżka z inną metodą, 404 dla nieznanej ścieżki, metody i dłuższej ścieżki, kropka jako zwykły znak, zły format id to 400 (a nie 404), klasa spoza aplikacji odrzucona |
+| `Controller/AppControllerTest.php` | wspólne zabezpieczenia kontrolerów: token CSRF w formularzu i w nagłówku `X-CSRF-Token` (brak, pusty, inny, tablica, brak tokenu w sesji: 403), token z formularza nie wystarcza dla API, pola POST (tablica jako pusty tekst, tekst spoza UTF-8: 400), id z adresu (`abc`, `0`, `-1`, `1.5`, SQL: 400), 401 bez sesji, przekierowanie tylko na adres wewnętrzny, API bez `application/json`: 400 |
+| `Service/ImageUploaderTest.php` | upload zdjęcia: PNG i JPEG przyjęte, odrzucone PNG udający JPEG, `.php`, brak rozszerzenia, skrypt i GIF nazwane `.png`, pusty plik, plik ponad 2 MB, za duże wymiary i liczba pikseli, przerwany upload i plik spoza żądania; zapis pod losową nazwą bez nazwy od użytkownika, usuwanie tylko plików z katalogu zdjęć |
 
 PHPUnit jest zależnością deweloperską, a kontener `php` przy starcie instaluje tylko produkcyjne, więc przed testami (po każdym restarcie kontenera) trzeba ją doinstalować:
 
@@ -533,7 +536,7 @@ docker compose exec php composer install --no-interaction
 docker compose exec php vendor/bin/phpunit
 ```
 
-Wynik z 19 grudnia 2026: `OK (106 tests, 738 assertions)`, bez ostrzeżeń. Te same testy i `php -l` dla każdego pliku PHP uruchamia GitHub Actions (`.github/workflows/tests.yml`) przy każdym pushu i Pull Requeście; wynik pokazuje odznaka „Testy” na początku README i karta Actions w repozytorium.
+Wynik z 21 grudnia 2026: `OK (165 tests, 819 assertions)`, bez ostrzeżeń. Te same testy i `php -l` dla każdego pliku PHP uruchamia GitHub Actions (`.github/workflows/tests.yml`) przy każdym pushu i Pull Requeście; wynik pokazuje odznaka „Testy” na początku README i karta Actions w repozytorium.
 
 ## Raport WCAG
 
