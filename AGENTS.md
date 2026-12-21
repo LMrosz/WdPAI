@@ -49,7 +49,7 @@ database/       # 01–13 (wykonywane raz przy pustym wolumenie; 04–13 można 
 docker/         # nginx, php, cron, db
 public/         # document root: index.php (front controller i trasy), css/style.css, js/, views/ (+ partials/), uploads/wines/
 src/            # controllers/, Service/, Repository/, Model/, Dto/, Exception/, Database.php, Routing.php
-tests/          # PHPUnit: Model/, Service/, Support/ (atrapy repozytoriów), bootstrap.php
+tests/          # PHPUnit: Controller/, Model/, Service/, RoutingTest.php, Support/ (atrapy repozytoriów, ControllerProbe do pomocników AppController), bootstrap.php
 ```
 
 W `public/` nie umieszczaj logiki ani danych wrażliwych.
